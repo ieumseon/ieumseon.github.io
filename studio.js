@@ -1,4 +1,4 @@
-/* 이음선 (ieumseon) — v2 체험: 거위 본인 확인 · 내 동물 우리 · 이달의 인기 거위 랭킹 */
+/* 이음선 (ieumseon) — v3 체험: 작은 마녀의 소리 공방 · 우편 거위 주문 확인 · 이달의 인기 소리 랭킹 */
 (function () {
   'use strict';
 
@@ -11,200 +11,234 @@
   function fmtTime(ms) { var s = Math.floor(Math.max(0, ms) / 1000); return '00:' + pad2(Math.min(15, s)); }
 
   /* ---------------------------------------------------------------
-     1. 설정: 동물 종 · 소리 구역 · 랭킹 예시
+     1. 설정: 마법 친구 · 소리 구역 · 랭킹 예시
      --------------------------------------------------------------- */
   var MAX_REC_MS = 15000;
   var AUTO_SEC = 6;
   var DRAG_THRESHOLD = 6;
-  var STORE_KEY = 'ieumseon.zoo.v2';
+  var STORE_KEY = 'ieumseon.studio.v3';
 
   var SPECIES = {
     goose: {
-      ko: '거위', defaultName: '내 거위', bubbles: ['꽥!', '꽥꽥!'],
+      ko: '우편 거위', defaultName: '내 우편 거위', bubbles: ['꽥!', '꽥꽥!'],
       call: { wave: 'sawtooth', f0: 620, f1: 430, dur: 0.30, gap: 0.16, count: 2, vol: 0.20, lp: 1500, vibrato: 26, vibDepth: 18 }
     },
-    duck: {
-      ko: '오리', defaultName: '내 오리', bubbles: ['꽥꽥!', '꽥!'],
-      call: { wave: 'triangle', f0: 760, f1: 620, dur: 0.16, gap: 0.10, count: 2, vol: 0.28, lp: 2200, vibrato: 0, vibDepth: 0 }
+    quill: {
+      ko: '소리 깃펜', defaultName: '내 깃펜', bubbles: ['사각사각!', '소록소록'],
+      call: { wave: 'triangle', f0: 880, f1: 1180, dur: 0.10, gap: 0.06, count: 3, vol: 0.18, lp: 3200, vibrato: 0, vibDepth: 0 }
     },
-    sheep: {
-      ko: '양', defaultName: '내 양', bubbles: ['메에~', '메에에'],
-      call: { wave: 'sawtooth', f0: 330, f1: 298, dur: 0.62, gap: 0, count: 1, vol: 0.18, lp: 1100, vibrato: 7.5, vibDepth: 26 }
+    lantern: {
+      ko: '반딧불 랜턴', defaultName: '내 랜턴', bubbles: ['반짝반짝!', '은은하게~'],
+      call: { wave: 'sine', f0: 988, f1: 784, dur: 0.34, gap: 0.14, count: 2, vol: 0.22, lp: 3600, vibrato: 6, vibDepth: 8 }
     },
-    penguin: {
-      ko: '펭귄', defaultName: '내 펭귄', bubbles: ['삑삑!', '뾰로롱!'],
-      call: { wave: 'sine', f0: 980, f1: 1320, dur: 0.11, gap: 0.08, count: 3, vol: 0.24, lp: 4000, vibrato: 0, vibDepth: 0 }
+    teacup: {
+      ko: '찻잔 정령', defaultName: '내 찻잔', bubbles: ['짤랑!', '따끈따끈~'],
+      call: { wave: 'triangle', f0: 1320, f1: 1175, dur: 0.13, gap: 0.10, count: 2, vol: 0.16, lp: 4200, vibrato: 0, vibDepth: 0 }
     },
-    dog: {
-      ko: '강아지', defaultName: '내 강아지', bubbles: ['멍멍!', '왈왈!'],
-      call: { wave: 'square', f0: 240, f1: 170, dur: 0.13, gap: 0.10, count: 2, vol: 0.14, lp: 900, vibrato: 0, vibDepth: 0 }
+    plane: {
+      ko: '종이비행기', defaultName: '내 종이비행기', bubbles: ['슈웅~', '휘이익!'],
+      call: { wave: 'sine', f0: 520, f1: 1100, dur: 0.42, gap: 0, count: 1, vol: 0.18, lp: 2800, vibrato: 0, vibDepth: 0 }
     },
-    cat: {
-      ko: '고양이', defaultName: '내 고양이', bubbles: ['야옹~', '냐아~'],
-      call: { wave: 'sine', f0: 640, f1: 880, dur: 0.50, gap: 0, count: 1, vol: 0.26, lp: 2500, vibrato: 5, vibDepth: 12 }
+    hourglass: {
+      ko: '달빛 모래시계', defaultName: '내 모래시계', bubbles: ['사르르~', '하룻밤~'],
+      call: { wave: 'sine', f0: 659, f1: 494, dur: 0.55, gap: 0.16, count: 2, vol: 0.20, lp: 1900, vibrato: 4, vibDepth: 10 }
     }
   };
-  var ADD_SPECIES = ['duck', 'sheep', 'penguin', 'dog', 'cat'];
+  var ADD_SPECIES = ['quill', 'lantern', 'teacup', 'plane', 'hourglass'];
 
   var ZONES = {
-    meadow: { name: '맑은 마당', hint: '원본 소리' },
-    hill: { name: '바람 언덕', hint: '1.2배속 경쾌' },
-    echo: { name: '메아리 방', hint: '잔향 메아리' }
+    tea: { name: '햇살 찻상', hint: '원본 소리' },
+    broom: { name: '하늘 빗자루', hint: '1.2배속 경쾌' },
+    cauldron: { name: '별빛 가마솥', hint: '잔향 에코' }
   };
-  function zoneOf(x) { return x < 1 / 3 ? 'meadow' : x < 2 / 3 ? 'hill' : 'echo'; }
+  function zoneOf(x) { return x < 1 / 3 ? 'tea' : x < 2 / 3 ? 'broom' : 'cauldron'; }
+
+  // 자율 배회 범위: 친구가 지금 서 있는 구역(아치 선반 위쪽 공간) 안에서만 느긋하게 돌아다녀요.
+  var ZONE_BOUNDS = {
+    tea: { x0: 0.10, x1: 0.285, y0: 0.20, y1: 0.48 },
+    broom: { x0: 0.385, x1: 0.60, y0: 0.20, y1: 0.48 },
+    cauldron: { x0: 0.715, x1: 0.90, y0: 0.20, y1: 0.48 }
+  };
+  var WANDER_SPEED = 28; // px/s — 아장아장 느긋한 걸음
 
   var RANKS = [
-    { name: '아침 꽥', concept: '맑고 또렷한 첫인사 톤', zone: 'meadow', tone: { wave: 'sawtooth', f0: 720, f1: 520, dur: 0.26, gap: 0.14, count: 2, vol: 0.16, lp: 1800, vibrato: 28, vibDepth: 16 } },
-    { name: '든든 꽥', concept: '낮고 믿음 가는 통화 목소리', zone: 'meadow', tone: { wave: 'sawtooth', f0: 420, f1: 320, dur: 0.36, gap: 0.18, count: 2, vol: 0.20, lp: 1100, vibrato: 20, vibDepth: 12 } },
-    { name: '재빠른 꽥', concept: '1.2배속 경쾌한 전달 톤', zone: 'hill', tone: { wave: 'sawtooth', f0: 640, f1: 460, dur: 0.24, gap: 0.12, count: 2, vol: 0.16, lp: 1900, vibrato: 26, vibDepth: 16 } },
-    { name: '다정 꽥', concept: '부드러운 메아리 안내 톤', zone: 'echo', tone: { wave: 'triangle', f0: 560, f1: 470, dur: 0.34, gap: 0.20, count: 2, vol: 0.22, lp: 1600, vibrato: 0, vibDepth: 0 } },
-    { name: '새벽 꽥', concept: '24시간 긴급 출동 안내 톤', zone: 'meadow', tone: { wave: 'sawtooth', f0: 380, f1: 260, dur: 0.46, gap: 0.22, count: 2, vol: 0.18, lp: 900, vibrato: 18, vibDepth: 14 } }
+    { name: '아침 우편 거위', concept: '맑고 또렷한 첫인사 톤', friend: 'goose', zone: 'tea', tone: { wave: 'sawtooth', f0: 720, f1: 520, dur: 0.26, gap: 0.14, count: 2, vol: 0.16, lp: 1800, vibrato: 28, vibDepth: 16 } },
+    { name: '반딧불 랜턴', concept: '낮고 믿음 가는 통화 목소리', friend: 'lantern', zone: 'tea', tone: { wave: 'sawtooth', f0: 420, f1: 320, dur: 0.36, gap: 0.18, count: 2, vol: 0.20, lp: 1100, vibrato: 20, vibDepth: 12 } },
+    { name: '소리 깃펜', concept: '1.2배속 경쾌한 전달 톤', friend: 'quill', zone: 'broom', tone: { wave: 'sawtooth', f0: 640, f1: 460, dur: 0.24, gap: 0.12, count: 2, vol: 0.16, lp: 1900, vibrato: 26, vibDepth: 16 } },
+    { name: '찻잔 정령', concept: '부드러운 잔향 안내 톤', friend: 'teacup', zone: 'cauldron', tone: { wave: 'triangle', f0: 560, f1: 470, dur: 0.34, gap: 0.20, count: 2, vol: 0.22, lp: 1600, vibrato: 0, vibDepth: 0 } },
+    { name: '종이비행기', concept: '밤낮없이 달려가는 긴급 안내 톤', friend: 'plane', zone: 'tea', tone: { wave: 'sawtooth', f0: 380, f1: 260, dur: 0.46, gap: 0.22, count: 2, vol: 0.18, lp: 900, vibrato: 18, vibDepth: 14 } }
   ];
 
   /* ---------------------------------------------------------------
-     2. 동물 2D SVG
+     2. 마법 친구 2D SVG — 우편 거위(마녀 모자·편지 가방) + 소품 정령 5종
+        · 구역 배경 미니 장식(찻잔·빗자루·가마솥) 포함
      --------------------------------------------------------------- */
   function svgWrap(inner) {
     return '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' + inner + '</svg>';
   }
+  function svgMini(inner) {
+    return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' + inner + '</svg>';
+  }
 
-  var ANIMAL_SVG = {
+  var FRIEND_SVG = {
     goose: svgWrap(
-      '<rect x="44" y="94" width="7" height="13" rx="3.5" fill="#F2A24B"/>' +
-      '<rect x="69" y="94" width="7" height="13" rx="3.5" fill="#F2A24B"/>' +
-      '<ellipse cx="45" cy="108" rx="11" ry="4.6" fill="#F2A24B"/>' +
-      '<ellipse cx="75" cy="108" rx="11" ry="4.6" fill="#F2A24B"/>' +
-      '<path d="M32 78 Q15 72 21 87 Q26 95 39 91 Z" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5" stroke-linejoin="round"/>' +
-      '<ellipse cx="60" cy="74" rx="34" ry="30" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5"/>' +
-      '<circle cx="60" cy="38" r="22" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5"/>' +
-      '<ellipse cx="60" cy="56" rx="15" ry="15" fill="#FFFFFF"/>' +
-      '<ellipse cx="32" cy="78" rx="9" ry="15" fill="#EDF4F2" stroke="#C4D6D3" stroke-width="2" transform="rotate(14 32 78)"/>' +
-      '<ellipse cx="88" cy="78" rx="9" ry="15" fill="#EDF4F2" stroke="#C4D6D3" stroke-width="2" transform="rotate(-14 88 78)"/>' +
-      '<path d="M54 17 Q56 9 60.5 15 Q63 9 66 17" fill="none" stroke="#C4D6D3" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<path d="M51 43 Q60 37 69 43 Q68 54 60 56 Q52 54 51 43 Z" fill="#F2A24B" stroke="#D9822B" stroke-width="1.6" stroke-linejoin="round"/>' +
-      '<circle cx="57.5" cy="44.6" r="1.1" fill="#C56F1F"/>' +
-      '<circle cx="62.5" cy="44.6" r="1.1" fill="#C56F1F"/>' +
-      '<g class="zoo-eye"><circle cx="50" cy="35" r="3.3" fill="#17252B"/><circle cx="51" cy="33.8" r="1.1" fill="#FFFFFF"/></g>' +
-      '<g class="zoo-eye"><circle cx="70" cy="35" r="3.3" fill="#17252B"/><circle cx="71" cy="33.8" r="1.1" fill="#FFFFFF"/></g>' +
-      '<ellipse cx="42" cy="46" rx="5" ry="3" fill="#F7B6A0" opacity="0.75"/>' +
-      '<ellipse cx="78" cy="46" rx="5" ry="3" fill="#F7B6A0" opacity="0.75"/>'
+      // 발
+      '<rect x="44" y="97" width="7" height="12" rx="3.5" fill="#F2A24B"/>' +
+      '<rect x="69" y="97" width="7" height="12" rx="3.5" fill="#F2A24B"/>' +
+      '<ellipse cx="45" cy="110" rx="11" ry="4.4" fill="#F2A24B"/>' +
+      '<ellipse cx="75" cy="110" rx="11" ry="4.4" fill="#F2A24B"/>' +
+      // 꼬리 · 몸통 · 머리 · 목
+      '<path d="M32 82 Q15 76 21 90 Q26 98 39 94 Z" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<ellipse cx="60" cy="80" rx="33" ry="27" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5"/>' +
+      '<circle cx="60" cy="49" r="21" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="65" rx="14" ry="15" fill="#FFFFFF"/>' +
+      // 날개
+      '<ellipse cx="32" cy="83" rx="8.5" ry="14" fill="#EDF4F2" stroke="#C4D6D3" stroke-width="2" transform="rotate(14 32 83)"/>' +
+      '<ellipse cx="88" cy="83" rx="8.5" ry="14" fill="#EDF4F2" stroke="#C4D6D3" stroke-width="2" transform="rotate(-14 88 83)"/>' +
+      // 편지 가방 멜빵 + 가방
+      '<path d="M38 68 Q62 84 88 82" fill="none" stroke="#B56A45" stroke-width="3.6" stroke-linecap="round"/>' +
+      '<rect x="80" y="80" width="24" height="19" rx="6" fill="#D98C5F" stroke="#B56A45" stroke-width="2"/>' +
+      '<path d="M80 86 H104" stroke="#B56A45" stroke-width="1.8"/>' +
+      '<rect x="87" y="88" width="10" height="7" rx="1.5" fill="#FBFCFA" stroke="#B56A45" stroke-width="1.2"/>' +
+      '<path d="M87 88.5 L92 92.2 L97 88.5" fill="none" stroke="#B56A45" stroke-width="1.2" stroke-linejoin="round"/>' +
+      // 부리 · 눈 · 볼
+      '<path d="M51 54 Q60 48 69 54 Q68 64 60 66 Q52 64 51 54 Z" fill="#F2A24B" stroke="#D9822B" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<circle cx="57.5" cy="55.4" r="1.1" fill="#C56F1F"/>' +
+      '<circle cx="62.5" cy="55.4" r="1.1" fill="#C56F1F"/>' +
+      '<g class="studio-eye"><circle cx="50" cy="46" r="3.3" fill="#17252B"/><circle cx="51" cy="44.8" r="1.1" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="70" cy="46" r="3.3" fill="#17252B"/><circle cx="71" cy="44.8" r="1.1" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="42" cy="57" rx="5" ry="3" fill="#F7B6A0" opacity="0.75"/>' +
+      '<ellipse cx="78" cy="57" rx="5" ry="3" fill="#F7B6A0" opacity="0.75"/>' +
+      // 딥 틸 마녀 모자 + 코랄 리본 + 작은 별
+      '<ellipse cx="60" cy="35" rx="33" ry="7" fill="#1B4D5C" stroke="#143D4A" stroke-width="2"/>' +
+      '<path d="M41 33 C48 24 58 15 68 5 C72 16 78 25 80 33 Z" fill="#1B4D5C" stroke="#143D4A" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M42 29 Q60 35 79 29 L80 33 Q60 39 40 33 Z" fill="#D86F45"/>' +
+      '<path d="M66 10 L67.6 14.4 L72 16 L67.6 17.6 L66 22 L64.4 17.6 L60 16 L64.4 14.4 Z" fill="#F6D77C"/>' +
+      '<circle cx="68.5" cy="5.5" r="2.8" fill="#F6D77C"/>'
     ),
-    duck: svgWrap(
-      '<rect x="44" y="96" width="7" height="11" rx="3.5" fill="#F28C38"/>' +
-      '<rect x="69" y="96" width="7" height="11" rx="3.5" fill="#F28C38"/>' +
-      '<ellipse cx="45" cy="108" rx="11" ry="4.6" fill="#F28C38"/>' +
-      '<ellipse cx="75" cy="108" rx="11" ry="4.6" fill="#F28C38"/>' +
-      '<path d="M34 80 Q18 76 24 89 Q29 96 40 92 Z" fill="#FFE08A" stroke="#E3B74A" stroke-width="2.5" stroke-linejoin="round"/>' +
-      '<ellipse cx="60" cy="78" rx="34" ry="27" fill="#FFE08A" stroke="#E3B74A" stroke-width="2.5"/>' +
-      '<circle cx="60" cy="44" r="21" fill="#FFE08A" stroke="#E3B74A" stroke-width="2.5"/>' +
-      '<ellipse cx="60" cy="60" rx="14" ry="14" fill="#FFE08A"/>' +
-      '<ellipse cx="32" cy="81" rx="9" ry="14" fill="#FFD160" stroke="#E3B74A" stroke-width="2" transform="rotate(14 32 81)"/>' +
-      '<ellipse cx="88" cy="81" rx="9" ry="14" fill="#FFD160" stroke="#E3B74A" stroke-width="2" transform="rotate(-14 88 81)"/>' +
-      '<path d="M55 24 Q59 17 63 24" fill="none" stroke="#E3B74A" stroke-width="2.4" stroke-linecap="round"/>' +
-      '<path d="M47 46 Q60 40 73 46 Q73 53 60 54 Q47 53 47 46 Z" fill="#F28C38" stroke="#D9731F" stroke-width="1.5" stroke-linejoin="round"/>' +
-      '<circle cx="57.5" cy="46.4" r="1" fill="#C4611A"/>' +
-      '<circle cx="62.5" cy="46.4" r="1" fill="#C4611A"/>' +
-      '<g class="zoo-eye"><circle cx="50.5" cy="40" r="3.3" fill="#17252B"/><circle cx="51.5" cy="38.8" r="1.1" fill="#FFFFFF"/></g>' +
-      '<g class="zoo-eye"><circle cx="69.5" cy="40" r="3.3" fill="#17252B"/><circle cx="70.5" cy="38.8" r="1.1" fill="#FFFFFF"/></g>' +
-      '<ellipse cx="42" cy="50" rx="5" ry="3" fill="#F7B6A0" opacity="0.7"/>' +
-      '<ellipse cx="78" cy="50" rx="5" ry="3" fill="#F7B6A0" opacity="0.7"/>'
+    quill: svgWrap(
+      '<path d="M30 98 C36 66 58 40 94 24 C96 52 84 80 48 100 Z" fill="#F4FAF8" stroke="#1B4D5C" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M30 100 C50 76 72 52 94 26" fill="none" stroke="#1B4D5C" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M58 66 L72 62 M50 78 L40 74 M66 52 L78 50" fill="none" stroke="#9FBFC2" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M30 98 L22 110 L36 102 Z" fill="#D86F45" stroke="#B8552F" stroke-width="1.4" stroke-linejoin="round"/>' +
+      '<g class="studio-eye"><circle cx="60" cy="58" r="2.8" fill="#17252B"/><circle cx="60.8" cy="57" r="0.95" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="72" cy="52" r="2.8" fill="#17252B"/><circle cx="72.8" cy="51" r="0.95" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="52" cy="62" rx="3.6" ry="2.2" fill="#F7B6A0" opacity="0.7"/>' +
+      '<ellipse cx="76" cy="58" rx="3.6" ry="2.2" fill="#F7B6A0" opacity="0.7"/>' +
+      '<path d="M18 60 Q12 68 18 76" fill="none" stroke="#467D6C" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M10 55 Q3 68 10 81" fill="none" stroke="#467D6C" stroke-width="2.4" stroke-linecap="round" opacity="0.6"/>' +
+      '<path d="M84 72 L85.6 76 L89.6 77.6 L85.6 79.2 L84 83.2 L82.4 79.2 L78.4 77.6 L82.4 76 Z" fill="#F2D27A"/>' +
+      '<path d="M22 40 L23.2 43 L26.2 44.2 L23.2 45.4 L22 48.4 L20.8 45.4 L17.8 44.2 L20.8 43 Z" fill="#C9BBEA"/>'
     ),
-    sheep: svgWrap(
-      '<rect x="42" y="90" width="9" height="18" rx="4.5" fill="#4C5B63"/>' +
-      '<rect x="69" y="90" width="9" height="18" rx="4.5" fill="#4C5B63"/>' +
-      '<ellipse cx="45" cy="108" rx="8" ry="4" fill="#3E4C54"/>' +
-      '<ellipse cx="75" cy="108" rx="8" ry="4" fill="#3E4C54"/>' +
-      '<circle cx="34" cy="68" r="14" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="2.5"/>' +
-      '<circle cx="86" cy="68" r="14" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="2.5"/>' +
-      '<circle cx="42" cy="90" r="13" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="2.5"/>' +
-      '<circle cx="78" cy="90" r="13" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="2.5"/>' +
-      '<circle cx="60" cy="58" r="22" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="2.5"/>' +
-      '<circle cx="60" cy="86" r="23" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="2.5"/>' +
-      '<ellipse cx="60" cy="76" rx="27" ry="25" fill="#FFFFFF"/>' +
-      '<ellipse cx="40" cy="44" rx="8" ry="4.5" fill="#4C5B63" transform="rotate(-22 40 44)"/>' +
-      '<ellipse cx="80" cy="44" rx="8" ry="4.5" fill="#4C5B63" transform="rotate(22 80 44)"/>' +
-      '<ellipse cx="60" cy="47" rx="16" ry="15" fill="#4C5B63"/>' +
-      '<circle cx="60" cy="30" r="10" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="2.2"/>' +
-      '<circle cx="47" cy="34" r="6.5" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="2.2"/>' +
-      '<circle cx="73" cy="34" r="6.5" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="2.2"/>' +
-      '<ellipse cx="59" cy="33.5" rx="9" ry="6.5" fill="#FFFFFF"/>' +
-      '<g class="zoo-eye"><circle cx="54" cy="46" r="3.6" fill="#FFFFFF"/><circle cx="54" cy="46.6" r="1.9" fill="#17252B"/></g>' +
-      '<g class="zoo-eye"><circle cx="66" cy="46" r="3.6" fill="#FFFFFF"/><circle cx="66" cy="46.6" r="1.9" fill="#17252B"/></g>' +
-      '<path d="M57 53 Q60 56 63 53" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>'
+    lantern: svgWrap(
+      '<path d="M44 40 Q60 18 76 40" fill="none" stroke="#1B4D5C" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M42 46 L78 46 L72 36 L48 36 Z" fill="#1B4D5C" stroke="#143D4A" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<rect x="40" y="46" width="40" height="38" rx="10" fill="#FBF3D6" stroke="#1B4D5C" stroke-width="2.5"/>' +
+      '<circle cx="60" cy="65" r="13" fill="#F8DA8A" opacity="0.85"/>' +
+      '<ellipse cx="51" cy="64" rx="4.5" ry="6" fill="#FFFFFF" opacity="0.75" transform="rotate(-24 51 64)"/>' +
+      '<ellipse cx="69" cy="64" rx="4.5" ry="6" fill="#FFFFFF" opacity="0.75" transform="rotate(24 69 64)"/>' +
+      '<ellipse cx="60" cy="66" rx="6" ry="7" fill="#E8A94C" stroke="#C4872F" stroke-width="1.4"/>' +
+      '<g class="studio-eye"><circle cx="57" cy="66" r="1.7" fill="#17252B"/><circle cx="63" cy="66" r="1.7" fill="#17252B"/></g>' +
+      '<path d="M56 70.5 Q60 73.5 64 70.5" fill="none" stroke="#8A5A22" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<rect x="38" y="83" width="44" height="9" rx="4.5" fill="#1B4D5C"/>' +
+      '<path d="M24 52 L25.4 55.4 L28.8 56.8 L25.4 58.2 L24 61.6 L22.6 58.2 L19.2 56.8 L22.6 55.4 Z" fill="#F2D27A"/>' +
+      '<path d="M96 66 L97.2 69 L100.2 70.2 L97.2 71.4 L96 74.4 L94.8 71.4 L91.8 70.2 L94.8 69 Z" fill="#F2D27A"/>' +
+      '<circle cx="92" cy="36" r="2.4" fill="#C9BBEA"/>' +
+      '<circle cx="26" cy="82" r="2" fill="#C9BBEA"/>'
     ),
-    penguin: svgWrap(
-      '<ellipse cx="47" cy="107" rx="10" ry="4.5" fill="#F2A24B"/>' +
-      '<ellipse cx="73" cy="107" rx="10" ry="4.5" fill="#F2A24B"/>' +
-      '<ellipse cx="26" cy="72" rx="8" ry="19" fill="#2E4857" transform="rotate(16 26 72)"/>' +
-      '<ellipse cx="94" cy="72" rx="8" ry="19" fill="#2E4857" transform="rotate(-16 94 72)"/>' +
-      '<path d="M60 16 C84 16 92 44 90 70 C88 96 78 106 60 106 C42 106 32 96 30 70 C28 44 36 16 60 16 Z" fill="#2E4857" stroke="#1F3440" stroke-width="2.5"/>' +
-      '<ellipse cx="60" cy="81" rx="22" ry="24" fill="#FFFFFF"/>' +
-      '<ellipse cx="52" cy="50" rx="8.5" ry="9.5" fill="#FFFFFF"/>' +
-      '<ellipse cx="68" cy="50" rx="8.5" ry="9.5" fill="#FFFFFF"/>' +
-      '<g class="zoo-eye"><circle cx="53.5" cy="49" r="3" fill="#17252B"/><circle cx="54.3" cy="48" r="1" fill="#FFFFFF"/></g>' +
-      '<g class="zoo-eye"><circle cx="66.5" cy="49" r="3" fill="#17252B"/><circle cx="67.3" cy="48" r="1" fill="#FFFFFF"/></g>' +
-      '<path d="M60 53 L68 58 L60 63 L52 58 Z" fill="#F2A24B" stroke="#D9822B" stroke-width="1.4" stroke-linejoin="round"/>' +
-      '<ellipse cx="42" cy="56" rx="4.5" ry="3" fill="#F7B6A0" opacity="0.7"/>' +
-      '<ellipse cx="78" cy="56" rx="4.5" ry="3" fill="#F7B6A0" opacity="0.7"/>'
+    teacup: svgWrap(
+      '<ellipse cx="60" cy="94" rx="36" ry="9" fill="#E7F0F2" stroke="#C4D6D3" stroke-width="2"/>' +
+      '<path d="M30 56 Q30 88 60 90 Q90 88 90 56 Z" fill="#FFFFFF" stroke="#1B4D5C" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M90 62 Q104 64 100 76 Q96 84 87 82" fill="none" stroke="#1B4D5C" stroke-width="4" stroke-linecap="round"/>' +
+      '<ellipse cx="60" cy="57" rx="29" ry="5.5" fill="#E8B56A" stroke="#C98F3F" stroke-width="1.6"/>' +
+      '<g class="studio-eye"><circle cx="50" cy="70" r="3" fill="#17252B"/><circle cx="51" cy="68.8" r="1" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="70" cy="70" r="3" fill="#17252B"/><circle cx="71" cy="68.8" r="1" fill="#FFFFFF"/></g>' +
+      '<path d="M55 77 Q60 81 65 77" fill="none" stroke="#1B4D5C" stroke-width="2" stroke-linecap="round"/>' +
+      '<ellipse cx="42" cy="75" rx="4.5" ry="2.6" fill="#F7B6A0" opacity="0.7"/>' +
+      '<ellipse cx="78" cy="75" rx="4.5" ry="2.6" fill="#F7B6A0" opacity="0.7"/>' +
+      '<path d="M50 46 Q46 38 52 32 Q56 27 52 20" fill="none" stroke="#C4D6D3" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M70 46 Q66 38 72 32 Q76 27 72 20" fill="none" stroke="#C4D6D3" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M86 28 L87.4 31.6 L91 33 L87.4 34.4 L86 38 L84.6 34.4 L81 33 L84.6 31.6 Z" fill="#F2D27A"/>' +
+      '<path d="M30 30 L31.2 33 L34.2 34.2 L31.2 35.4 L30 38.4 L28.8 35.4 L25.8 34.2 L28.8 33 Z" fill="#C9BBEA"/>'
     ),
-    dog: svgWrap(
-      '<path d="M84 88 Q102 82 98 64" fill="none" stroke="#C89460" stroke-width="9" stroke-linecap="round"/>' +
-      '<ellipse cx="45" cy="102" rx="11" ry="6" fill="#E3B37E" stroke="#C89460" stroke-width="2"/>' +
-      '<ellipse cx="75" cy="102" rx="11" ry="6" fill="#E3B37E" stroke="#C89460" stroke-width="2"/>' +
-      '<ellipse cx="60" cy="86" rx="27" ry="19" fill="#E3B37E" stroke="#C89460" stroke-width="2.5"/>' +
-      '<ellipse cx="32" cy="44" rx="11" ry="20" fill="#B88252" transform="rotate(16 32 44)"/>' +
-      '<ellipse cx="88" cy="44" rx="11" ry="20" fill="#B88252" transform="rotate(-16 88 44)"/>' +
-      '<circle cx="60" cy="50" r="28" fill="#E3B37E" stroke="#C89460" stroke-width="2.5"/>' +
-      '<ellipse cx="60" cy="61" rx="15" ry="11" fill="#F8E7CF"/>' +
-      '<ellipse cx="60" cy="55" rx="5.2" ry="3.8" fill="#3A2A20"/>' +
-      '<path d="M56 66 Q60 74 64 66 Z" fill="#F08B8B"/>' +
-      '<path d="M60 59 Q56 66 51 63 M60 59 Q64 66 69 63" fill="none" stroke="#7A5535" stroke-width="2" stroke-linecap="round"/>' +
-      '<g class="zoo-eye"><circle cx="49" cy="46" r="3.5" fill="#17252B"/><circle cx="50" cy="44.8" r="1.15" fill="#FFFFFF"/></g>' +
-      '<g class="zoo-eye"><circle cx="71" cy="46" r="3.5" fill="#17252B"/><circle cx="72" cy="44.8" r="1.15" fill="#FFFFFF"/></g>' +
-      '<ellipse cx="42" cy="56" rx="5" ry="3" fill="#F7B0A0" opacity="0.65"/>' +
-      '<ellipse cx="78" cy="56" rx="5" ry="3" fill="#F7B0A0" opacity="0.65"/>'
+    plane: svgWrap(
+      '<path d="M16 62 L104 30 L64 96 L54 70 Z" fill="#FFFFFF" stroke="#1B4D5C" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M54 70 L104 30 L62 78 Z" fill="#E7F0F2" stroke="#1B4D5C" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M62 78 L64 96 L54 70" fill="none" stroke="#1B4D5C" stroke-width="2" stroke-linejoin="round"/>' +
+      '<g class="studio-eye"><circle cx="48" cy="58" r="2.8" fill="#17252B"/><circle cx="48.8" cy="57" r="0.95" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="60" cy="54" r="2.8" fill="#17252B"/><circle cx="60.8" cy="53" r="0.95" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="42" cy="63" rx="3.4" ry="2" fill="#F7B6A0" opacity="0.7"/>' +
+      '<path d="M8 76 Q20 80 26 72" fill="none" stroke="#467D6C" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M6 86 Q18 90 24 82" fill="none" stroke="#467D6C" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>' +
+      '<path d="M88 20 L89.4 23.6 L93 25 L89.4 26.4 L88 30 L86.6 26.4 L83 25 L86.6 23.6 Z" fill="#F2D27A"/>' +
+      '<path d="M30 44 L31.2 47 L34.2 48.2 L31.2 49.4 L30 52.4 L28.8 49.4 L25.8 48.2 L28.8 47 Z" fill="#C9BBEA"/>'
     ),
-    cat: svgWrap(
-      '<path d="M88 92 Q106 88 100 68" fill="none" stroke="#E0A15E" stroke-width="9" stroke-linecap="round"/>' +
-      '<ellipse cx="46" cy="102" rx="10.5" ry="5.5" fill="#F4CE9C" stroke="#D9A566" stroke-width="2"/>' +
-      '<ellipse cx="74" cy="102" rx="10.5" ry="5.5" fill="#F4CE9C" stroke="#D9A566" stroke-width="2"/>' +
-      '<ellipse cx="60" cy="86" rx="26" ry="20" fill="#F4CE9C" stroke="#D9A566" stroke-width="2.5"/>' +
-      '<path d="M36 36 L40 11 L59 26 Z" fill="#F4CE9C" stroke="#D9A566" stroke-width="2.5" stroke-linejoin="round"/>' +
-      '<path d="M41 30 L43 18 L53 26 Z" fill="#F6B4A6"/>' +
-      '<path d="M84 36 L80 11 L61 26 Z" fill="#F4CE9C" stroke="#D9A566" stroke-width="2.5" stroke-linejoin="round"/>' +
-      '<path d="M79 30 L77 18 L67 26 Z" fill="#F6B4A6"/>' +
-      '<circle cx="60" cy="50" r="27" fill="#F4CE9C" stroke="#D9A566" stroke-width="2.5"/>' +
-      '<path d="M55 27 L55 35 M60 25 L60 34 M65 27 L65 35" fill="none" stroke="#D9A566" stroke-width="3" stroke-linecap="round"/>' +
-      '<g class="zoo-eye"><circle cx="50" cy="51" r="3.6" fill="#17252B"/><circle cx="51" cy="49.8" r="1.2" fill="#FFFFFF"/></g>' +
-      '<g class="zoo-eye"><circle cx="70" cy="51" r="3.6" fill="#17252B"/><circle cx="71" cy="49.8" r="1.2" fill="#FFFFFF"/></g>' +
-      '<path d="M56 58 L64 58 L60 63 Z" fill="#E58C8C"/>' +
-      '<path d="M60 63 Q56 68 51 65 M60 63 Q64 68 69 65" fill="none" stroke="#8A5E3A" stroke-width="1.8" stroke-linecap="round"/>' +
-      '<path d="M38 56 L24 53 M38 62 L25 63 M82 56 L96 53 M82 62 L95 63" fill="none" stroke="#C99B65" stroke-width="1.6" stroke-linecap="round"/>' +
-      '<ellipse cx="42" cy="60" rx="5" ry="3" fill="#F7A796" opacity="0.65"/>' +
-      '<ellipse cx="78" cy="60" rx="5" ry="3" fill="#F7A796" opacity="0.65"/>'
+    hourglass: svgWrap(
+      '<path d="M60 4 A8.5 8.5 0 1 0 69 18 A6.8 6.8 0 1 1 60 4 Z" fill="#F2D27A"/>' +
+      '<rect x="36" y="24" width="48" height="8" rx="4" fill="#1B4D5C"/>' +
+      '<rect x="36" y="90" width="48" height="8" rx="4" fill="#1B4D5C"/>' +
+      '<path d="M42 32 Q42 54 60 60 Q78 54 78 32 Z" fill="#F3EEFA" stroke="#1B4D5C" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<path d="M42 90 Q42 68 60 60 Q78 68 78 90 Z" fill="#F3EEFA" stroke="#1B4D5C" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<path d="M48 34 Q52 46 60 52 Q68 46 72 34 Z" fill="#F2D27A" opacity="0.95"/>' +
+      '<path d="M60 60 L60 78" stroke="#F2D27A" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M46 90 Q50 76 60 74 Q70 76 74 90 Z" fill="#F2D27A"/>' +
+      '<g class="studio-eye"><circle cx="54" cy="82" r="2.2" fill="#17252B"/><circle cx="54.7" cy="81.2" r="0.8" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="66" cy="82" r="2.2" fill="#17252B"/><circle cx="66.7" cy="81.2" r="0.8" fill="#FFFFFF"/></g>' +
+      '<path d="M24 46 L25.4 49.6 L29 51 L25.4 52.4 L24 56 L22.6 52.4 L19 51 L22.6 49.6 Z" fill="#F2D27A"/>' +
+      '<path d="M96 60 L97.2 63 L100.2 64.2 L97.2 65.4 L96 68.4 L94.8 65.4 L91.8 64.2 L94.8 63 Z" fill="#C9BBEA"/>' +
+      '<path d="M94 34 L95 36.4 L97.4 37.4 L95 38.4 L94 40.8 L93 38.4 L90.6 37.4 L93 36.4 Z" fill="#C9BBEA"/>'
     )
   };
 
-  function animalSvg(species) { return ANIMAL_SVG[species] || ANIMAL_SVG.goose; }
+  function friendSvg(species) { return FRIEND_SVG[species] || FRIEND_SVG.goose; }
+
+  // 구역 배경 미니 장식 (찻잔 · 빗자루 · 가마솥)
+  var ZONE_ART = {
+    teacup: svgMini(
+      '<ellipse cx="32" cy="50" rx="22" ry="5.5" fill="#E7F0F2" stroke="#C4D6D3" stroke-width="1.8"/>' +
+      '<path d="M14 26 Q14 46 32 48 Q50 46 50 26 Z" fill="#FFFFFF" stroke="#1B4D5C" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M50 30 Q60 31 57 39 Q54 44 48 43" fill="none" stroke="#1B4D5C" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<ellipse cx="32" cy="27" rx="18" ry="3.6" fill="#E8B56A" stroke="#C98F3F" stroke-width="1.2"/>' +
+      '<path d="M26 20 Q23 15 27 11 Q29 8 26 4" fill="none" stroke="#C4D6D3" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M38 20 Q35 15 39 11 Q41 8 38 4" fill="none" stroke="#C4D6D3" stroke-width="1.8" stroke-linecap="round"/>'
+    ),
+    broom: svgMini(
+      '<path d="M30 24 L58 6" stroke="#B58A5A" stroke-width="4.5" stroke-linecap="round"/>' +
+      '<path d="M30 24 Q18 28 8 52 Q22 56 40 46 Q44 34 30 24 Z" fill="#E8C27A" stroke="#B58A5A" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M20 38 Q26 34 34 38" fill="none" stroke="#D86F45" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M14 50 L20 40 M22 52 L26 42 M32 50 L34 42" stroke="#B58A5A" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<path d="M54 12 L55.4 15.2 L58.6 16.6 L55.4 18 L54 21.2 L52.6 18 L49.4 16.6 L52.6 15.2 Z" fill="#F2D27A"/>'
+    ),
+    cauldron: svgMini(
+      '<path d="M20 20 Q24 14 20 8 M32 18 Q36 12 32 5 M44 20 Q48 14 44 8" fill="none" stroke="#C4D6D3" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M8 30 Q8 54 32 54 Q56 54 56 30 Z" fill="#1B4D5C" stroke="#143D4A" stroke-width="2" stroke-linejoin="round"/>' +
+      '<ellipse cx="32" cy="30" rx="24" ry="6" fill="#467D6C" stroke="#143D4A" stroke-width="2"/>' +
+      '<circle cx="21" cy="28" r="3" fill="#C9BBEA"/>' +
+      '<circle cx="33" cy="25" r="3.6" fill="#E8E0F8"/>' +
+      '<circle cx="43" cy="29" r="2.6" fill="#F2D27A"/>'
+    )
+  };
 
   /* ---------------------------------------------------------------
      3. 상태 저장 (localStorage) · 녹음 저장 (IndexedDB)
      --------------------------------------------------------------- */
-  var state = { animals: [], muted: false };
+  var state = { friends: [], muted: false };
   var selectedId = null;
   var voiceBlobs = {};
   var buffers = {};
-  var animalVoice = {};
+  var friendVoice = {};
   var playTokens = {};
   var lastPlay = null;
+  var motion = {}; // 친구별 배회 상태(저장 안 함)
+  var wander = { raf: 0, last: 0, reduce: false, yMax: 0.48 };
 
   function loadState() {
     var parsed = null;
     try { parsed = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { parsed = null; }
     if (!parsed || typeof parsed !== 'object') return;
     state.muted = !!parsed.muted;
-    if (Array.isArray(parsed.animals)) {
-      state.animals = parsed.animals.filter(function (a) {
+    if (Array.isArray(parsed.friends)) {
+      state.friends = parsed.friends.filter(function (a) {
         return a && typeof a.id === 'string' && SPECIES[a.species];
       }).map(function (a) {
         return {
@@ -212,7 +246,7 @@
           species: a.species,
           name: String(a.name || SPECIES[a.species].defaultName).slice(0, 16),
           x: clamp(num(a.x, 0.17), 0.07, 0.93),
-          y: clamp(num(a.y, 0.56), 0.14, 0.84),
+          y: clamp(num(a.y, 0.40), 0.14, 0.84),
           hasVoice: !!a.hasVoice,
           createdAt: num(a.createdAt, Date.now())
         };
@@ -221,7 +255,7 @@
   }
   function saveState() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ v: 2, muted: state.muted, animals: state.animals }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ v: 3, muted: state.muted, friends: state.friends }));
     } catch (e) {}
   }
 
@@ -232,7 +266,7 @@
       dbPromise = new Promise(function (resolve, reject) {
         if (!window.indexedDB) { reject(new Error('no indexedDB')); return; }
         var req;
-        try { req = indexedDB.open('ieumseon-zoo', 1); } catch (e) { reject(e); return; }
+        try { req = indexedDB.open('ieumseon-studio', 1); } catch (e) { reject(e); return; }
         req.onupgradeneeded = function () {
           var db = req.result;
           if (!db.objectStoreNames.contains('voices')) db.createObjectStore('voices');
@@ -263,7 +297,10 @@
   })();
 
   /* ---------------------------------------------------------------
-     4. Web Audio 엔진 (녹음 재생 · 합성 울음 · 구역 효과 · 랭킹 톤)
+     4. Web Audio 엔진 (녹음 재생 · 합성 소리 · 구역 효과 · 랭킹 톤)
+        · 햇살 찻상 = 원본 그대로
+        · 하늘 빗자루 = 1.2배속 경쾌
+        · 별빛 가마솥 = 잔향 에코(딜레이 + 피드백)
      --------------------------------------------------------------- */
   var audio = { ctx: null, master: null, rankGain: null };
   var activeVoices = [];
@@ -295,7 +332,7 @@
   function makeOutput(zone, destination) {
     var ctx = audio.ctx;
     var dest = destination || audio.master;
-    if (zone === 'echo' && ctx) {
+    if (zone === 'cauldron' && ctx) {
       var input = ctx.createGain();
       var dry = ctx.createGain(); dry.gain.value = 0.85;
       var wet = ctx.createGain(); wet.gain.value = 0.5;
@@ -324,7 +361,7 @@
   function stopAllVoices() {
     activeVoices.slice().forEach(stopVoice);
     activeVoices.length = 0;
-    animalVoice = {};
+    friendVoice = {};
   }
 
   function readBlobArrayBuffer(blob) {
@@ -362,17 +399,17 @@
     }).catch(function () { return null; });
   }
 
-  function playBuffer(buf, zone, animalId) {
+  function playBuffer(buf, zone, friendId) {
     var ctx = audio.ctx;
     if (!ctx || !buf) return null;
-    var rate = zone === 'hill' ? 1.2 : 1.0;
+    var rate = zone === 'broom' ? 1.2 : 1.0;
     var src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = rate;
     var out = makeOutput(zone, audio.master);
     src.connect(out.input);
     var voice = {
-      animalId: animalId || null,
+      friendId: friendId || null,
       stop: function () {
         try { src.onended = null; src.stop(); } catch (e) {}
         try { src.disconnect(); } catch (e) {}
@@ -383,7 +420,7 @@
     src.onended = function () {
       var i = activeVoices.indexOf(voice);
       if (i >= 0) activeVoices.splice(i, 1);
-      if (voice.animalId && animalVoice[voice.animalId] === voice) animalVoice[voice.animalId] = null;
+      if (voice.friendId && friendVoice[voice.friendId] === voice) friendVoice[voice.friendId] = null;
       out.disconnect();
     };
     try { src.start(); } catch (e) { stopVoice(voice); return null; }
@@ -394,7 +431,7 @@
     var ctx = audio.ctx;
     if (!ctx) return null;
     var spec = toneOverride || (SPECIES[speciesKey] || SPECIES.goose).call;
-    var rate = zone === 'hill' ? 1.2 : 1.0;
+    var rate = zone === 'broom' ? 1.2 : 1.0;
     var out = makeOutput(zone, destination || audio.master);
     var nodes = [];
     var t = ctx.currentTime + 0.03;
@@ -430,7 +467,7 @@
       t += (spec.dur + spec.gap) / rate;
     }
     var voice = {
-      animalId: null,
+      friendId: null,
       stop: function () {
         nodes.forEach(function (n) {
           try { if (n.stop) n.stop(); } catch (e) {}
@@ -440,38 +477,38 @@
       }
     };
     activeVoices.push(voice);
-    var tail = (t - ctx.currentTime) * 1000 + (zone === 'echo' ? 1800 : 500);
+    var tail = (t - ctx.currentTime) * 1000 + (zone === 'cauldron' ? 1800 : 500);
     setTimeout(function () {
       var idx = activeVoices.indexOf(voice);
       if (idx >= 0) activeVoices.splice(idx, 1);
-      if (voice.animalId && animalVoice[voice.animalId] === voice) animalVoice[voice.animalId] = null;
+      if (voice.friendId && friendVoice[voice.friendId] === voice) friendVoice[voice.friendId] = null;
       out.disconnect();
     }, Math.max(80, tail));
     return voice;
   }
 
   /* ---------------------------------------------------------------
-     5. 우리 렌더링 · 드래그 · 클릭 재생
+     5. 소리 공방 렌더링 · 드래그 · 클릭 재생
      --------------------------------------------------------------- */
-  function findAnimal(id) {
+  function findFriend(id) {
     if (!id) return null;
-    for (var i = 0; i < state.animals.length; i++) {
-      if (state.animals[i].id === id) return state.animals[i];
+    for (var i = 0; i < state.friends.length; i++) {
+      if (state.friends[i].id === id) return state.friends[i];
     }
     return null;
   }
-  function findAnimalEl(id) {
-    var box = $('#zoo-animals');
+  function findFriendEl(id) {
+    var box = $('#studio-friends');
     if (!box || !id) return null;
-    return box.querySelector('.zoo-animal[data-id="' + id + '"]');
+    return box.querySelector('.studio-friend[data-id="' + id + '"]');
   }
 
   function emitPlay(a, source, zone) {
     lastPlay = { id: a.id, name: a.name, species: a.species, zone: zone, source: source, at: Date.now() };
-    var stage = $('#zoo-stage');
+    var stage = $('#studio-stage');
     if (stage) stage.dataset.lastPlay = a.id + ':' + source;
     try {
-      document.dispatchEvent(new CustomEvent('zoo:play', { detail: lastPlay }));
+      document.dispatchEvent(new CustomEvent('studio:play', { detail: lastPlay }));
     } catch (e) {}
   }
 
@@ -480,11 +517,11 @@
     return list[Math.floor(Math.random() * list.length)];
   }
 
-  function sparkAnimal(el, a) {
+  function sparkFriend(el, a) {
     el.classList.remove('is-playing', 'is-hop');
     void el.offsetWidth;
     el.classList.add('is-playing');
-    var b = el.querySelector('.zoo-bubble');
+    var b = el.querySelector('.studio-bubble');
     if (b) b.textContent = bubbleFor(a);
     if (el._playTimer) clearTimeout(el._playTimer);
     el._playTimer = setTimeout(function () { el.classList.remove('is-playing'); }, 1350);
@@ -493,21 +530,28 @@
     el._hopTimer = setTimeout(function () { el.classList.remove('is-hop'); }, 620);
   }
 
-  function playAnimal(a, source) {
+  function playFriend(a, source) {
     if (!a) return;
     if (state.muted) {
-      if (source === 'manual') showToast('소리를 꺼 두었어요. 우리 오른쪽 위의 소리 켜기를 눌러 주세요.');
+      if (source === 'manual') showToast('소리를 꺼 두었어요. 공방 오른쪽 위의 소리 켜기를 눌러 주세요.');
       return;
     }
     ensureAudio();
     armAuto();
-    var el = findAnimalEl(a.id);
-    if (el) sparkAnimal(el, a);
+    // 클릭 재생 직후(1.6초)·입장 직후에는 잠시 멈춰 서서 소리에 집중하게 해요.
+    var mo = motion[a.id];
+    if (mo) {
+      if (source === 'manual' || source === 'welcome') mo.pauseUntil = Math.max(mo.pauseUntil, Date.now() + 1500);
+      else if (source === 'drop') mo.pauseUntil = Math.max(mo.pauseUntil, Date.now() + 550);
+      if (mo.pauseUntil > Date.now()) setWalking(mo, false);
+    }
+    var el = findFriendEl(a.id);
+    if (el) sparkFriend(el, a);
     var zone = zoneOf(a.x);
     emitPlay(a, source, zone);
-    if (animalVoice[a.id]) {
-      stopVoice(animalVoice[a.id]);
-      animalVoice[a.id] = null;
+    if (friendVoice[a.id]) {
+      stopVoice(friendVoice[a.id]);
+      friendVoice[a.id] = null;
     }
     var token = (playTokens[a.id] || 0) + 1;
     playTokens[a.id] = token;
@@ -520,29 +564,29 @@
         }
         if (!v) {
           v = synthCall(a.species, zone);
-          if (v) v.animalId = a.id;
+          if (v) v.friendId = a.id;
         }
-        if (v) animalVoice[a.id] = v;
+        if (v) friendVoice[a.id] = v;
       });
     } else {
       var sv = synthCall(a.species, zone);
       if (sv) {
-        sv.animalId = a.id;
-        animalVoice[a.id] = sv;
+        sv.friendId = a.id;
+        friendVoice[a.id] = sv;
       }
     }
   }
 
-  function selectAnimal(id) {
+  function selectFriend(id) {
     selectedId = id;
     updateChrome();
   }
 
   function spawnFoot(x, y) {
-    var box = $('#zoo-animals');
+    var box = $('#studio-friends');
     if (!box) return;
     var f = document.createElement('span');
-    f.className = 'zoo-foot';
+    f.className = 'studio-foot';
     f.setAttribute('aria-hidden', 'true');
     f.style.left = (x * 100).toFixed(2) + '%';
     f.style.top = (y * 100).toFixed(2) + '%';
@@ -551,16 +595,45 @@
     setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 1700);
   }
 
-  function bindAnimal(el, a) {
+  function bindFriend(el, a) {
     var drag = null;
 
     el.addEventListener('dragstart', function (ev) { ev.preventDefault(); });
+
+    // 마우스 오버·키보드 포커스 중에는 딱 멈춰서 잡거나 누르기 쉽게 해요.
+    el.addEventListener('pointerenter', function (ev) {
+      if (ev.pointerType && ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') return;
+      var mo = motion[a.id];
+      if (mo) { mo.hover = true; setWalking(mo, false); }
+    });
+    el.addEventListener('pointerleave', function () {
+      var mo = motion[a.id];
+      if (mo) {
+        mo.hover = false;
+        if (mo.idleUntil) mo.idleUntil = Math.min(mo.idleUntil, Date.now() + 400);
+      }
+    });
+    el.addEventListener('focus', function () {
+      var mo = motion[a.id];
+      if (!mo) return;
+      // 마우스·터치로 누른 직후의 포커스는 '포커스 중지'로 치지 않아요(키보드 포커스만 멈춤).
+      if (Date.now() - (mo.lastPointerTs || 0) < 900) return;
+      var fv = false;
+      try { fv = el.matches(':focus-visible'); } catch (e) { fv = false; }
+      if (fv) { mo.focus = true; setWalking(mo, false); }
+    });
+    el.addEventListener('blur', function () {
+      var mo = motion[a.id];
+      if (mo) mo.focus = false;
+    });
 
     el.addEventListener('pointerdown', function (ev) {
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
       if (drag) return;
       ensureAudio();
-      var box = $('#zoo-animals');
+      var mo = motion[a.id];
+      if (mo) { mo.drag = true; mo.focus = false; mo.lastPointerTs = Date.now(); mo.tx = a.x; mo.ty = a.y; setWalking(mo, false); }
+      var box = $('#studio-friends');
       var rect = box.getBoundingClientRect();
       var cx = rect.left + a.x * rect.width;
       var cy = rect.top + a.y * rect.height;
@@ -603,6 +676,17 @@
       drag = null;
       el.classList.remove('is-grabbing');
       try { el.releasePointerCapture(ev.pointerId); } catch (e) {}
+      var mo = motion[a.id];
+      if (mo) {
+        mo.drag = false;
+        mo.tx = a.x; mo.ty = a.y;
+        if (moved) {
+          // 손을 떼면 새 위치(옮긴 구역) 안에서 다시 아장아장 돌아다녀요.
+          pickWanderTarget(mo);
+          mo.idleUntil = 0;
+          mo.pauseUntil = Math.max(mo.pauseUntil, Date.now() + 550);
+        }
+      }
       if (!moved) return;
       el._dragged = true;
       if (cancelled) return;
@@ -612,26 +696,29 @@
       saveState();
       updateChrome();
       showToast(a.name + ' · ' + ZONES[z].name + ' (' + ZONES[z].hint + ')');
-      if (!state.muted) playAnimal(a, 'drop');
+      if (!state.muted) playFriend(a, 'drop');
     }
     el.addEventListener('pointerup', function (ev) { finishDrag(ev, false); });
     el.addEventListener('pointercancel', function (ev) { finishDrag(ev, true); });
 
     el.addEventListener('click', function () {
       if (el._dragged) { el._dragged = false; return; }
-      selectAnimal(a.id);
-      playAnimal(a, 'manual');
+      var mo = motion[a.id];
+      if (mo) { mo.focus = false; mo.lastPointerTs = Date.now(); }
+      selectFriend(a.id);
+      playFriend(a, 'manual');
     });
   }
 
-  function renderAnimals() {
-    var box = $('#zoo-animals');
+  function renderFriends() {
+    var box = $('#studio-friends');
     if (!box) return;
     box.innerHTML = '';
-    state.animals.forEach(function (a) {
+    motion = {};
+    state.friends.forEach(function (a) {
       var el = document.createElement('button');
       el.type = 'button';
-      el.className = 'zoo-animal';
+      el.className = 'studio-friend';
       el.dataset.id = a.id;
       el.dataset.species = a.species;
       el.dataset.zone = zoneOf(a.x);
@@ -639,20 +726,140 @@
       el.style.top = (a.y * 100).toFixed(2) + '%';
       el.setAttribute('aria-label', a.name + ' · ' + ZONES[zoneOf(a.x)].name + ' · 목소리 듣기');
       el.innerHTML =
-        '<span class="zoo-ripple" aria-hidden="true"><i></i><i></i><i></i></span>' +
-        '<span class="zoo-bubble" aria-hidden="true"></span>' +
-        '<span class="zoo-figure" aria-hidden="true">' + animalSvg(a.species) + '</span>' +
-        '<span class="zoo-name"></span>';
-      el.querySelector('.zoo-name').textContent = a.name;
-      bindAnimal(el, a);
+        '<span class="studio-ripple" aria-hidden="true"><i></i><i></i><i></i></span>' +
+        '<span class="studio-bubble" aria-hidden="true"></span>' +
+        '<span class="studio-figure" aria-hidden="true">' + friendSvg(a.species) + '</span>' +
+        '<span class="studio-name"></span>';
+      el.querySelector('.studio-name').textContent = a.name;
+      bindFriend(el, a);
       box.appendChild(el);
+      motion[a.id] = createMotion(el, a);
     });
-    if (selectedId && !findAnimal(selectedId)) selectedId = null;
+    if (selectedId && !findFriend(selectedId)) selectedId = null;
     updateChrome();
   }
 
   /* ---------------------------------------------------------------
-     6. 6초 자동 울음 · 음소거 · 상태 표시
+     5-b. 자율 배회: 제자리에 서 있지 않고 자기 구역 안을 아장아장 돌아다님
+          · 드래그 중 · 마우스 오버 · 키보드 포커스 · 클릭 재생 직후에는 정지
+          ·prefers-reduced-motion: reduce 이면 배회 없이 가만히 대기
+     --------------------------------------------------------------- */
+  function createMotion(el, a) {
+    var stage = $('#studio-stage');
+    return {
+      el: el,
+      a: a,
+      svg: el.querySelector('.studio-figure svg'),
+      tx: a.x,
+      ty: a.y,
+      face: 1,
+      drag: false,
+      hover: false,
+      focus: false,
+      pauseUntil: 0,
+      idleUntil: Date.now() + 1400 + Math.random() * 1200,
+      walking: false,
+      rectW: stage && stage.clientWidth ? stage.clientWidth : 350,
+      rectH: stage && stage.clientHeight ? stage.clientHeight : 380
+    };
+  }
+
+  function pickWanderTarget(mo) {
+    var b = ZONE_BOUNDS[zoneOf(mo.a.x)] || ZONE_BOUNDS.tea;
+    mo.tx = b.x0 + Math.random() * (b.x1 - b.x0);
+    var y1 = Math.min(b.y1, wander.yMax || b.y1);
+    var y0 = Math.min(b.y0, y1 - 0.06);
+    mo.ty = y0 + Math.random() * (y1 - y0);
+  }
+
+  function setWalking(mo, on) {
+    if (!mo || mo.walking === on) return;
+    mo.walking = on;
+    if (mo.el) mo.el.classList.toggle('is-walking', on);
+  }
+
+  function setFace(mo, dir) {
+    if (!mo || !dir || mo.face === dir) return;
+    mo.face = dir;
+    if (mo.svg) mo.svg.style.transform = dir < 0 ? 'scaleX(-1)' : '';
+    if (mo.el) mo.el.dataset.face = dir < 0 ? 'left' : 'right';
+  }
+
+  function measureWanderRoom() {
+    // 구역 장식(찻잔·빗자루·가마솥) 위쪽까지만 돌아다니도록 화면 비율에 맞춰 높이를 계산해요.
+    var stage = $('#studio-stage');
+    if (!stage) return 0.48;
+    var h = stage.clientHeight || 380;
+    var art = $('.studio-zone-art');
+    if (!art) return 0.48;
+    var srect = stage.getBoundingClientRect();
+    var artTop = art.getBoundingClientRect().top - srect.top;
+    if (!(srect.height > 0 && artTop > 0)) return 0.48;
+    return clamp((artTop - 62) / h, 0.34, 0.62);
+  }
+
+  function refreshMotionRects(push) {
+    var stage = $('#studio-stage');
+    var w = stage && stage.clientWidth ? stage.clientWidth : 350;
+    var h = stage && stage.clientHeight ? stage.clientHeight : 380;
+    wander.yMax = measureWanderRoom();
+    Object.keys(motion).forEach(function (id) {
+      var mo = motion[id];
+      if (!mo) return;
+      mo.rectW = w;
+      mo.rectH = h;
+      if (push) {
+        mo.tx = mo.a.x;
+        mo.ty = mo.a.y;
+        mo.idleUntil = Date.now() + 600 + Math.random() * 1200;
+      }
+    });
+  }
+
+  function wanderTick(ts) {
+    wander.raf = requestAnimationFrame(wanderTick);
+    var dt = Math.min(0.05, Math.max(0.001, (ts - (wander.last || ts)) / 1000));
+    wander.last = ts;
+    if (wander.reduce || document.hidden) return;
+    var now = Date.now();
+    var ids = Object.keys(motion);
+    for (var i = 0; i < ids.length; i++) {
+      var mo = motion[ids[i]];
+      if (!mo || !mo.el || !mo.a) continue;
+      if (mo.drag || mo.hover || mo.focus || now < mo.pauseUntil) { setWalking(mo, false); continue; }
+      if (now < mo.idleUntil) { setWalking(mo, false); continue; }
+      var px = (mo.tx - mo.a.x) * mo.rectW;
+      var py = (mo.ty - mo.a.y) * mo.rectH;
+      var plen = Math.sqrt(px * px + py * py);
+      if (plen < 1.5) {
+        mo.a.x = mo.tx;
+        mo.a.y = mo.ty;
+        mo.el.style.left = (mo.a.x * 100).toFixed(2) + '%';
+        mo.el.style.top = (mo.a.y * 100).toFixed(2) + '%';
+        setWalking(mo, false);
+        mo.idleUntil = now + 900 + Math.random() * 1800;
+        pickWanderTarget(mo);
+        continue;
+      }
+      var step = Math.min(plen, WANDER_SPEED * dt);
+      mo.a.x = clamp(mo.a.x + (px / plen) * step / mo.rectW, 0.07, 0.93);
+      mo.a.y = clamp(mo.a.y + (py / plen) * step / mo.rectH, 0.12, 0.84);
+      mo.el.style.left = (mo.a.x * 100).toFixed(2) + '%';
+      mo.el.style.top = (mo.a.y * 100).toFixed(2) + '%';
+      if (Math.abs(px) > 3) setFace(mo, px < 0 ? -1 : 1);
+      setWalking(mo, true);
+    }
+  }
+
+  function startWander() {
+    wander.yMax = measureWanderRoom();
+    if (!wander.raf) wander.raf = requestAnimationFrame(wanderTick);
+    var stage = $('#studio-stage');
+    if (stage) stage.dataset.wandering = wander.reduce ? 'off' : 'on';
+  }
+
+  /* ---------------------------------------------------------------
+     6. 6초 자동 울림 · 음소거 · 상태 표시
      --------------------------------------------------------------- */
   var auto = { timer: null, remaining: AUTO_SEC, index: -1, armed: false };
 
@@ -665,34 +872,34 @@
   }
 
   function autoTick() {
-    if (!state.animals.length || state.muted || document.hidden) {
+    if (!state.friends.length || state.muted || document.hidden) {
       updateAutoStatus();
       return;
     }
     auto.remaining -= 1;
     if (auto.remaining <= 0) {
       auto.remaining = AUTO_SEC;
-      var list = state.animals;
+      var list = state.friends;
       auto.index = (auto.index + 1) % list.length;
-      playAnimal(list[auto.index], 'auto');
+      playFriend(list[auto.index], 'auto');
     }
     updateAutoStatus();
   }
 
   function updateAutoStatus() {
-    var el = $('#zoo-auto-status');
+    var el = $('#studio-auto-status');
     if (!el) return;
     el.classList.remove('is-on', 'is-off');
-    if (!state.animals.length) {
-      el.textContent = '거위 본인 확인을 마치면 우리가 열려요.';
+    if (!state.friends.length) {
+      el.textContent = '우편 거위의 주문 확인을 마치면 소리 공방이 열려요.';
     } else if (state.muted) {
       el.classList.add('is-off');
-      el.textContent = '소리를 꺼 두었어요. 오른쪽 위 소리 켜기를 누르면 다시 울어요.';
+      el.textContent = '소리를 꺼 두었어요. 오른쪽 위 소리 켜기를 누르면 다시 울려요.';
     } else if (!auto.armed) {
-      el.textContent = '동물을 한 번 누르면 6초마다 자동으로 울기 시작해요.';
+      el.textContent = '친구를 한 번 누르면 6초마다 자동으로 울리기 시작해요.';
     } else {
       el.classList.add('is-on');
-      el.textContent = '6초마다 자동으로 울고 있어요 · 다음 울음 ' + auto.remaining + '초 뒤';
+      el.textContent = '6초마다 자동으로 울리고 있어요 · 다음 소리 ' + auto.remaining + '초 뒤';
     }
   }
 
@@ -705,58 +912,58 @@
       auto.remaining = AUTO_SEC;
       ensureAudio();
       armAuto();
-      if (!silent) showToast('소리를 켰어요. 6초마다 다시 울어요.');
+      if (!silent) showToast('소리를 켰어요. 6초마다 다시 울려요.');
     }
-    if (state.muted && !silent) showToast('우리 소리를 꺼 두었어요. 소리와 6초 자동 울음을 멈췄어요.');
+    if (state.muted && !silent) showToast('소리 공방을 조용히 했어요. 소리와 6초 자동 울림을 멈췄어요.');
     saveState();
     updateChrome();
   }
 
   function updateChrome() {
-    var section = $('#zoo');
+    var section = $('#studio');
     if (!section) return;
-    var n = state.animals.length;
-    section.classList.toggle('has-animals', n > 0);
+    var n = state.friends.length;
+    section.classList.toggle('has-friends', n > 0);
     section.dataset.muted = state.muted ? 'true' : 'false';
     section.dataset.armed = auto.armed ? 'true' : 'false';
 
-    var stage = $('#zoo-stage');
+    var stage = $('#studio-stage');
     if (stage) {
       stage.dataset.muted = state.muted ? 'true' : 'false';
-      stage.dataset.animals = String(n);
+      stage.dataset.friends = String(n);
       stage.dataset.auto = auto.armed && !state.muted ? 'on' : 'off';
     }
-    var empty = $('#zoo-empty');
+    var empty = $('#studio-empty');
     if (empty) empty.hidden = n > 0;
 
-    var mute = $('#zoo-mute');
+    var mute = $('#studio-mute');
     if (mute) {
       mute.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
-      mute.setAttribute('aria-label', state.muted ? '우리 소리 켜기' : '우리 소리 음소거');
-      var label = $('#zoo-mute-label');
+      mute.setAttribute('aria-label', state.muted ? '소리 공방 소리 켜기' : '소리 공방 음소거');
+      var label = $('#studio-mute-label');
       if (label) label.textContent = state.muted ? '소리 켜기' : '음소거';
     }
 
-    $$('.zoo-animal').forEach(function (el) {
+    $$('.studio-friend').forEach(function (el) {
       el.classList.toggle('is-selected', el.dataset.id === selectedId);
     });
 
-    var sel = findAnimal(selectedId);
-    var selLabel = $('#zoo-selected-label');
+    var sel = findFriend(selectedId);
+    var selLabel = $('#studio-selected-label');
     if (selLabel) {
       if (sel) {
         var z = ZONES[zoneOf(sel.x)];
         selLabel.textContent = sel.name + ' · ' + SPECIES[sel.species].ko + ' · ' + z.name + ' (' + z.hint + ') · ' + (sel.hasVoice ? '내 녹음 목소리' : '기본 합성 소리');
       } else if (n) {
-        selLabel.textContent = '동물을 누르면 이름과 소리 구역이 여기에 보여요. 잡아서 다른 구역으로 옮길 수도 있어요.';
+        selLabel.textContent = '친구를 누르면 이름과 소리 구역이 여기에 보여요. 잡아서 다른 구역으로 옮길 수도 있어요.';
       } else {
-        selLabel.textContent = '거위 본인 확인을 마치면 우리가 열려요.';
+        selLabel.textContent = '우편 거위의 주문 확인을 마치면 소리 공방이 열려요.';
       }
     }
 
-    var rere = $('#zoo-rerecord-btn');
-    var del = $('#zoo-delete-btn');
-    var reset = $('#zoo-reset-btn');
+    var rere = $('#studio-rerecord-btn');
+    var del = $('#studio-delete-btn');
+    var reset = $('#studio-reset-btn');
     if (rere) rere.disabled = !sel;
     if (del) del.disabled = !sel;
     if (reset) reset.disabled = n === 0;
@@ -766,7 +973,7 @@
 
   var toastTimer = null;
   function showToast(msg) {
-    var t = $('#zoo-toast');
+    var t = $('#studio-toast');
     if (!t) return;
     t.textContent = msg;
     t.classList.add('is-on');
@@ -775,14 +982,14 @@
   }
 
   /* ---------------------------------------------------------------
-     7. 동물 추가 · 삭제 · 초기화
+     7. 마법 친구 부르기 · 치우기 · 초기화
      --------------------------------------------------------------- */
-  var SLOTS = [[0.17, 0.56], [0.27, 0.40], [0.08, 0.42], [0.24, 0.72], [0.09, 0.70], [0.30, 0.55]];
+  var SLOTS = [[0.17, 0.40], [0.27, 0.32], [0.10, 0.36], [0.22, 0.46], [0.11, 0.46], [0.28, 0.42]];
   function pickSlot() {
     var best = SLOTS[0], bestScore = -1;
     SLOTS.forEach(function (s) {
       var minD = 1e9;
-      state.animals.forEach(function (a) {
+      state.friends.forEach(function (a) {
         var d = Math.sqrt((a.x - s[0]) * (a.x - s[0]) + (a.y - s[1]) * (a.y - s[1]));
         if (d < minD) minD = d;
       });
@@ -790,7 +997,7 @@
     });
     return {
       x: clamp(best[0] + (Math.random() - 0.5) * 0.03, 0.07, 0.31),
-      y: clamp(best[1] + (Math.random() - 0.5) * 0.06, 0.2, 0.8)
+      y: clamp(best[1] + (Math.random() - 0.5) * 0.05, 0.20, 0.48)
     };
   }
   function newId() {
@@ -798,24 +1005,24 @@
   }
 
   function deleteSelected() {
-    var a = findAnimal(selectedId);
+    var a = findFriend(selectedId);
     if (!a) return;
-    if (animalVoice[a.id]) stopVoice(animalVoice[a.id]);
-    delete animalVoice[a.id];
+    if (friendVoice[a.id]) stopVoice(friendVoice[a.id]);
+    delete friendVoice[a.id];
     delete voiceBlobs[a.id];
     delete buffers[a.id];
     playTokens[a.id] = 0;
     idb.del(a.id).catch(function () {});
-    state.animals = state.animals.filter(function (x) { return x.id !== a.id; });
+    state.friends = state.friends.filter(function (x) { return x.id !== a.id; });
     selectedId = null;
     saveState();
-    renderAnimals();
-    showToast(a.name + '를 우리에서 보내 줬어요.');
+    renderFriends();
+    showToast(a.name + '를 소리 공방에서 치웠어요.');
   }
 
-  function resetZoo() {
+  function resetStudio() {
     stopAllVoices();
-    state.animals = [];
+    state.friends = [];
     selectedId = null;
     auto.index = -1;
     auto.remaining = AUTO_SEC;
@@ -823,8 +1030,8 @@
     buffers = {};
     idb.clear().catch(function () {});
     saveState();
-    renderAnimals();
-    showToast('우리를 새로 비웠어요. 거위 본인 확인부터 다시 시작해요.');
+    renderFriends();
+    showToast('소리 공방을 새로 정돈했어요. 우편 거위 주문 확인부터 다시 시작해요.');
   }
 
   function armConfirm(btn, confirmText, action) {
@@ -854,9 +1061,9 @@
   }
 
   /* ---------------------------------------------------------------
-     8. 거위 본인 확인 모달 · 녹음
+     8. 우편 거위 주문 확인 모달 · 녹음
      --------------------------------------------------------------- */
-  var verify = { open: false, mode: 'new', species: 'goose', animalId: null, opener: null };
+  var verify = { open: false, mode: 'new', species: 'goose', friendId: null, opener: null };
   var speciesOpener = null;
 
   var rec = {
@@ -1020,7 +1227,7 @@
       rec.state = 'recording';
       var rb = $('#verify-record');
       if (rb) { rb.dataset.recording = 'true'; rb.setAttribute('aria-label', '녹음 멈추기'); }
-      if (stEl) stEl.textContent = '듣고 있어요... 아무 소리나 내 주세요!';
+      if (stEl) stEl.textContent = '듣고 있어요... 마법의 한마디를 내 주세요!';
 
       try {
         var mctx = ensureAudio();
@@ -1127,11 +1334,11 @@
     opts = opts || {};
     verify.mode = opts.mode || 'new';
     verify.species = opts.species || 'goose';
-    verify.animalId = opts.animalId || null;
+    verify.friendId = opts.friendId || null;
     verify.opener = document.activeElement;
     if (!SPECIES[verify.species]) verify.species = 'goose';
-    var target = verify.mode === 'rerecord' ? findAnimal(verify.animalId) : null;
-    if (verify.mode === 'rerecord' && !target) { verify.mode = 'new'; verify.animalId = null; }
+    var target = verify.mode === 'rerecord' ? findFriend(verify.friendId) : null;
+    if (verify.mode === 'rerecord' && !target) { verify.mode = 'new'; verify.friendId = null; }
     var sp = SPECIES[verify.species];
 
     var title = $('#verify-title');
@@ -1139,35 +1346,35 @@
     var nameInput = $('#verify-name');
     var enterBtn = $('#verify-enter-btn');
     var defBtn = $('#verify-default-btn');
-    var animalBox = $('#verify-animal');
-    if (animalBox) animalBox.innerHTML = animalSvg(verify.species);
+    var figureBox = $('#verify-animal');
+    if (figureBox) figureBox.innerHTML = friendSvg(verify.species);
 
     if (verify.mode === 'rerecord') {
       title.textContent = target.name + ' 목소리를 다시 녹음해요!';
-      sub.textContent = '새 목소리로 바꾸면 우리에서 바로 새 소리로 울어요.';
+      sub.textContent = '새 목소리로 바꾸면 소리 공방에서 바로 새 소리로 울려요.';
       nameInput.value = target.name;
       nameInput.placeholder = '예: ' + sp.defaultName;
       enterBtn.textContent = '새 목소리로 바꾸기';
       defBtn.textContent = '기본 ' + sp.ko + ' 소리로 바꾸기';
     } else if (verify.species === 'goose') {
-      title.textContent = '본인 확인이 필요합니다! 아무 소리나 들려주세요.';
-      sub.textContent = '거위가 목소리를 기억해 두고, 우리에 들어가 살아요.';
+      title.textContent = '본인 확인이 필요합니다! 마법의 한마디를 들려주세요.';
+      sub.textContent = '우편 거위가 목소리를 병에 담아 두고, 소리 공방에 놓아 둬요.';
       nameInput.value = sp.defaultName;
       nameInput.placeholder = '예: ' + sp.defaultName;
-      enterBtn.textContent = '이 목소리로 우리 입장하기';
+      enterBtn.textContent = '이 목소리로 소리 공방 입장하기';
       defBtn.textContent = '기본 거위 소리로 바로 입장하기';
     } else {
-      title.textContent = sp.ko + '도 본인 확인이 필요해요! 아무 소리나 들려주세요.';
-      sub.textContent = sp.ko + '가 목소리를 기억해 두고, 우리에 들어가 살아요.';
+      title.textContent = sp.ko + '도 본인 확인이 필요해요! 마법의 한마디를 들려주세요.';
+      sub.textContent = sp.ko + '가 목소리를 병에 담아 두고, 소리 공방에 놓아 둬요.';
       nameInput.value = sp.defaultName;
       nameInput.placeholder = '예: ' + sp.defaultName;
-      enterBtn.textContent = '이 목소리로 우리 입장하기';
+      enterBtn.textContent = '이 목소리로 소리 공방 입장하기';
       defBtn.textContent = '기본 ' + sp.ko + ' 소리로 바로 입장하기';
     }
 
     resetRecorder();
     modal.hidden = false;
-    document.body.classList.add('zoo-locked');
+    document.body.classList.add('studio-locked');
     verify.open = true;
     setTimeout(function () {
       try { nameInput.focus(); nameInput.select(); } catch (e) {}
@@ -1182,7 +1389,7 @@
     modal.hidden = true;
     verify.open = false;
     var spModal = $('#species-modal');
-    if (!spModal || spModal.hidden) document.body.classList.remove('zoo-locked');
+    if (!spModal || spModal.hidden) document.body.classList.remove('studio-locked');
     if (verify.opener && verify.opener.focus) {
       try { verify.opener.focus({ preventScroll: true }); } catch (e) {}
     }
@@ -1192,32 +1399,32 @@
   function completeVerify(useRecording) {
     var sp = SPECIES[verify.species] || SPECIES.goose;
     var nameInput = $('#verify-name');
-    var target = verify.mode === 'rerecord' ? findAnimal(verify.animalId) : null;
+    var target = verify.mode === 'rerecord' ? findFriend(verify.friendId) : null;
     var fallbackName = target ? target.name : sp.defaultName;
     var name = ((nameInput && nameInput.value.trim()) || fallbackName).slice(0, 16);
     var blob = useRecording ? rec.data : null;
     if (useRecording && !blob) return;
 
-    var animal;
+    var friend;
     var isNew = verify.mode !== 'rerecord';
     if (!isNew) {
-      animal = target;
-      if (!animal) return;
-      animal.name = name;
+      friend = target;
+      if (!friend) return;
+      friend.name = name;
       if (blob) {
-        animal.hasVoice = true;
-        voiceBlobs[animal.id] = blob;
-        buffers[animal.id] = null;
-        idb.put(animal.id, blob).catch(function () {});
+        friend.hasVoice = true;
+        voiceBlobs[friend.id] = blob;
+        buffers[friend.id] = null;
+        idb.put(friend.id, blob).catch(function () {});
       } else {
-        animal.hasVoice = false;
-        delete voiceBlobs[animal.id];
-        delete buffers[animal.id];
-        idb.del(animal.id).catch(function () {});
+        friend.hasVoice = false;
+        delete voiceBlobs[friend.id];
+        delete buffers[friend.id];
+        idb.del(friend.id).catch(function () {});
       }
     } else {
       var slot = pickSlot();
-      animal = {
+      friend = {
         id: newId(),
         species: verify.species,
         name: name,
@@ -1226,30 +1433,31 @@
         hasVoice: !!blob,
         createdAt: Date.now()
       };
-      state.animals.push(animal);
+      state.friends.push(friend);
       if (blob) {
-        voiceBlobs[animal.id] = blob;
-        idb.put(animal.id, blob).catch(function () {});
+        voiceBlobs[friend.id] = blob;
+        idb.put(friend.id, blob).catch(function () {});
       }
     }
 
     if (state.muted) setMuted(false, true);
     saveState();
-    selectedId = animal.id;
-    renderAnimals();
+    selectedId = friend.id;
+    renderFriends();
     closeVerify();
     ensureAudio();
     armAuto();
+    var mark = friend.hasVoice ? '🎙️ ' : (friend.species === 'goose' ? '🪿 ' : '✨ ');
     showToast(isNew
-      ? (animal.hasVoice ? '🎙️ ' : '🪿 ') + animal.name + ', 우리에 들어왔어요!'
-      : animal.name + ' 목소리를 새로 저장했어요.');
+      ? mark + friend.name + ', 소리 공방에 왔어요!'
+      : friend.name + ' 목소리를 새로 저장했어요.');
 
     setTimeout(function () {
-      var board = $('#zoo-board');
+      var board = $('#studio-board');
       if (board && board.scrollIntoView) {
         try { board.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
       }
-      playAnimal(animal, isNew ? 'welcome' : 'manual');
+      playFriend(friend, isNew ? 'welcome' : 'manual');
     }, 80);
   }
 
@@ -1293,7 +1501,7 @@
   }
 
   /* ---------------------------------------------------------------
-     9. 동물 더 데려오기 모달
+     9. 마법 친구 더 부르기 모달
      --------------------------------------------------------------- */
   function initSpecies() {
     var modal = $('#species-modal');
@@ -1301,8 +1509,8 @@
     var grid = $('#species-grid');
     if (grid) {
       grid.innerHTML = ADD_SPECIES.map(function (key) {
-        return '<button type="button" class="species-opt" data-species="' + key + '" aria-label="' + SPECIES[key].ko + ' 더 데려오기">' +
-          animalSvg(key) + '<strong>' + SPECIES[key].ko + '</strong></button>';
+        return '<button type="button" class="species-opt" data-species="' + key + '" aria-label="' + SPECIES[key].ko + ' 더 부르기">' +
+          friendSvg(key) + '<strong>' + SPECIES[key].ko + '</strong></button>';
       }).join('');
       $$('.species-opt', grid).forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -1324,7 +1532,7 @@
     if (!modal) return;
     speciesOpener = document.activeElement;
     modal.hidden = false;
-    document.body.classList.add('zoo-locked');
+    document.body.classList.add('studio-locked');
     var first = modal.querySelector('.species-opt');
     if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 40);
   }
@@ -1333,7 +1541,7 @@
     if (!modal || modal.hidden) return;
     modal.hidden = true;
     var vModal = $('#verify-modal');
-    if (!vModal || vModal.hidden) document.body.classList.remove('zoo-locked');
+    if (!vModal || vModal.hidden) document.body.classList.remove('studio-locked');
     if (speciesOpener && speciesOpener.focus) {
       try { speciesOpener.focus({ preventScroll: true }); } catch (e) {}
     }
@@ -1341,7 +1549,7 @@
   }
 
   /* ---------------------------------------------------------------
-     10. 이달의 인기 거위 랭킹 (예시 카드 · 합성 톤 미리듣기)
+     10. 이달의 인기 소리 랭킹 (예시 카드 · 합성 톤 미리듣기)
      --------------------------------------------------------------- */
   var rankVoice = null;
   var rankTimers = {};
@@ -1353,7 +1561,7 @@
     if (!audio.ctx) return;
     resumeAudio();
     if (rankVoice) { stopVoice(rankVoice); rankVoice = null; }
-    var zone = data.zone || 'meadow';
+    var zone = data.zone || 'tea';
     var v = synthCall('goose', zone, audio.rankGain, data.tone);
     if (v) rankVoice = v;
     var cards = $$('.rank-card');
@@ -1364,11 +1572,11 @@
       if (b) b.classList.toggle('is-playing', on);
     });
     try {
-      document.dispatchEvent(new CustomEvent('zoo:tone', { detail: { index: i, name: data.name } }));
+      document.dispatchEvent(new CustomEvent('studio:tone', { detail: { index: i, name: data.name } }));
     } catch (e) {}
     if (rankTimers[i]) clearTimeout(rankTimers[i]);
-    var rate = zone === 'hill' ? 1.2 : 1.0;
-    var dur = ((data.tone.dur + data.tone.gap) * data.tone.count / rate) * 1000 + (zone === 'echo' ? 1700 : 550);
+    var rate = zone === 'broom' ? 1.2 : 1.0;
+    var dur = ((data.tone.dur + data.tone.gap) * data.tone.count / rate) * 1000 + (zone === 'cauldron' ? 1700 : 550);
     rankTimers[i] = setTimeout(function () {
       var c = $$('.rank-card')[i];
       if (c) c.classList.remove('is-playing');
@@ -1380,7 +1588,10 @@
   function initRanking() {
     $$('.rank-card').forEach(function (card, i) {
       var avatar = $('.rank-avatar', card);
-      if (avatar && !avatar.querySelector('svg')) avatar.innerHTML = animalSvg('goose');
+      if (avatar && !avatar.querySelector('svg')) {
+        var key = avatar.dataset.friend || (RANKS[i] && RANKS[i].friend) || 'goose';
+        avatar.innerHTML = friendSvg(key);
+      }
       var btn = $('.rank-play', card);
       if (btn) {
         btn.addEventListener('click', function () { playRankTone(i); });
@@ -1398,11 +1609,11 @@
   }
 
   function init() {
-    var section = $('#zoo');
+    var section = $('#studio');
     if (!section) return;
 
     loadState();
-    state.animals.forEach(function (a) {
+    state.friends.forEach(function (a) {
       idb.get(a.id).then(function (blob) {
         if (blob && typeof Blob !== 'undefined' && blob instanceof Blob) {
           voiceBlobs[a.id] = blob;
@@ -1415,25 +1626,29 @@
       }).catch(function () {});
     });
 
-    var emptyGoose = $('#zoo-empty-goose');
-    if (emptyGoose) emptyGoose.innerHTML = animalSvg('goose');
+    var emptyGoose = $('#studio-empty-goose');
+    if (emptyGoose) emptyGoose.innerHTML = friendSvg('goose');
+
+    $$('.studio-zone-art[data-art]').forEach(function (el) {
+      el.innerHTML = ZONE_ART[el.dataset.art] || '';
+    });
 
     initVerify();
     initSpecies();
     initRanking();
-    renderAnimals();
+    renderFriends();
 
     bindClick('#hero-verify-btn', function () { openVerify({ mode: 'new', species: 'goose' }); });
-    bindClick('#zoo-start-btn', function () { openVerify({ mode: 'new', species: 'goose' }); });
-    bindClick('#zoo-empty-btn', function () { openVerify({ mode: 'new', species: 'goose' }); });
-    bindClick('#zoo-add-btn', openSpecies);
-    bindClick('#zoo-mute', function () { setMuted(!state.muted); });
-    bindClick('#zoo-rerecord-btn', function () {
-      var a = findAnimal(selectedId);
-      if (a) openVerify({ mode: 'rerecord', species: a.species, animalId: a.id });
+    bindClick('#studio-start-btn', function () { openVerify({ mode: 'new', species: 'goose' }); });
+    bindClick('#studio-empty-btn', function () { openVerify({ mode: 'new', species: 'goose' }); });
+    bindClick('#studio-add-btn', openSpecies);
+    bindClick('#studio-mute', function () { setMuted(!state.muted); });
+    bindClick('#studio-rerecord-btn', function () {
+      var a = findFriend(selectedId);
+      if (a) openVerify({ mode: 'rerecord', species: a.species, friendId: a.id });
     });
-    armConfirm($('#zoo-delete-btn'), '정말 지울까요?', deleteSelected);
-    armConfirm($('#zoo-reset-btn'), '정말 초기화할까요?', resetZoo);
+    armConfirm($('#studio-delete-btn'), '정말 치울까요?', deleteSelected);
+    armConfirm($('#studio-reset-btn'), '정말 초기화할까요?', resetStudio);
 
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
@@ -1443,8 +1658,25 @@
       else if (sModal && !sModal.hidden) closeSpecies();
     });
 
-    var stage = $('#zoo-stage');
+    var stage = $('#studio-stage');
     if (stage) stage.addEventListener('pointerdown', function () { ensureAudio(); }, { passive: true });
+
+    // 자율 배회 시작 · prefers-reduced-motion 존중
+    try {
+      var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      wander.reduce = !!(mq && mq.matches);
+      if (mq) {
+        var onMq = function (ev) {
+          wander.reduce = !!ev.matches;
+          Object.keys(motion).forEach(function (id) { setWalking(motion[id], false); });
+          if (stage) stage.dataset.wandering = wander.reduce ? 'off' : 'on';
+        };
+        if (mq.addEventListener) mq.addEventListener('change', onMq);
+        else if (mq.addListener) mq.addListener(onMq);
+      }
+    } catch (e) { wander.reduce = false; }
+    startWander();
+    window.addEventListener('resize', function () { refreshMotionRects(false); }, { passive: true });
   }
 
   if (document.readyState === 'loading') {
