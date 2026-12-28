@@ -1,4 +1,4 @@
-/* 이음선 (ieumseon) — v5 체험: 벽 없는 열린 소리 공방 · 전체 자유 횡단·휴식(walk↔rest)·겹침 · 거위·아기 오리·마법 친구들 · 2.5초 녹음 · 실제 음향 분석 리포트 · 이달의 인기 소리 랭킹 */
+/* 이음선 (ieumseon) — v6 체험: 따뜻한 초원 소리 공방 · 직접 만든 친구만 표시 · 전체 자유 횡단·휴식(walk↔rest)·겹침 · 거위·아기 오리·친구들 · 2.5초 녹음 · 실제 음향 분석 리포트 · 이달의 인기 소리 랭킹 */
 (function () {
   'use strict';
 
@@ -11,12 +11,13 @@
   function fmtRecSec(ms) { return (Math.min(MAX_REC_MS, Math.max(0, ms)) / 1000).toFixed(1); }
 
   /* ---------------------------------------------------------------
-     1. 설정: 마법 친구 · 소리 구역 · 랭킹 예시
+     1. 설정: 친구 · 소리 효과 · 랭킹 예시
      --------------------------------------------------------------- */
   var MAX_REC_MS = 2500;
   var AUTO_SEC = 6;
   var DRAG_THRESHOLD = 6;
   var STORE_KEY = 'ieumseon.studio.v3';
+  var STATE_VER = 4; // v6: 자동으로 깔리던 시드 친구 0마리 — 직접 만든 친구만 저장·표시해요
 
   var SPECIES = {
     goose: {
@@ -50,14 +51,17 @@
   };
   var ADD_SPECIES = ['goose', 'duck', 'quill', 'lantern', 'teacup', 'plane', 'hourglass'];
 
+  // 소리 효과 3종 — 초원 위에는 아이콘·라벨·빛 번짐을 두지 않아요.
+  // 친구가 서 있는 자리(왼쪽·가운데·오른쪽)에 따라 소리 효과가 바뀌고,
+  // 이름은 초원 밖(하단 컨트롤 바·분석 리포트)에 중립 이름으로만 조용히 보여요.
   var ZONES = {
-    tea: { name: '햇살 찻상', hint: '원본 소리' },
-    broom: { name: '하늘 빗자루', hint: '1.2배속 경쾌' },
-    cauldron: { name: '별빛 가마솥', hint: '잔향 에코' }
+    plain: { name: '원본 소리', hint: '그대로' },
+    brisk: { name: '경쾌하게(1.2배)', hint: '빠르게' },
+    echo: { name: '잔향 에코', hint: '잔향' }
   };
-  function zoneOf(x) { return x < 1 / 3 ? 'tea' : x < 2 / 3 ? 'broom' : 'cauldron'; }
+  function zoneOf(x) { return x < 1 / 3 ? 'plain' : x < 2 / 3 ? 'brisk' : 'echo'; }
 
-  // 자유 횡단: 친구가 자기 구역 안에 갇히지 않고 공방 전체(좌우 8%~92%, 상하 14%~76%)를 자유롭게 걸어다녀요.
+  // 자유 횡단: 친구가 자기 자리 안에 갇히지 않고 초원 전체(좌우 8%~92%, 상하 14%~76%)를 자유롭게 걸어다녀요.
   var ROAM = { x0: 0.08, x1: 0.92, y0: 0.14, y1: 0.76 };
   var WANDER_SPEED_MIN = 22; // px/s — 친구마다 느긋한 아장아장 걸음이 조금씩 달라요(22~36)
   var WANDER_SPEED_MAX = 36;
@@ -66,22 +70,18 @@
   var DROP_REST_MS = 1500;   // 드래그해서 놓은 자리에서 잠깐 쉬는 시간
 
   var RANKS = [
-    { name: '아침 거위', concept: '맑고 또렷한 첫인사 톤', friend: 'goose', zone: 'tea', tone: { wave: 'sawtooth', f0: 720, f1: 520, dur: 0.26, gap: 0.14, count: 2, vol: 0.16, lp: 1800, vibrato: 28, vibDepth: 16 } },
-    { name: '반딧불 랜턴', concept: '낮고 믿음 가는 통화 목소리', friend: 'lantern', zone: 'tea', tone: { wave: 'sawtooth', f0: 420, f1: 320, dur: 0.36, gap: 0.18, count: 2, vol: 0.20, lp: 1100, vibrato: 20, vibDepth: 12 } },
-    { name: '소리 깃펜', concept: '1.2배속 경쾌한 전달 톤', friend: 'quill', zone: 'broom', tone: { wave: 'sawtooth', f0: 640, f1: 460, dur: 0.24, gap: 0.12, count: 2, vol: 0.16, lp: 1900, vibrato: 26, vibDepth: 16 } },
-    { name: '찻잔 정령', concept: '부드러운 잔향 안내 톤', friend: 'teacup', zone: 'cauldron', tone: { wave: 'triangle', f0: 560, f1: 470, dur: 0.34, gap: 0.20, count: 2, vol: 0.22, lp: 1600, vibrato: 0, vibDepth: 0 } },
-    { name: '종이비행기', concept: '밤낮없이 달려가는 긴급 안내 톤', friend: 'plane', zone: 'tea', tone: { wave: 'sawtooth', f0: 380, f1: 260, dur: 0.46, gap: 0.22, count: 2, vol: 0.18, lp: 900, vibrato: 18, vibDepth: 14 } }
+    { name: '아침 거위', concept: '맑고 또렷한 첫인사 톤', friend: 'goose', zone: 'plain', tone: { wave: 'sawtooth', f0: 720, f1: 520, dur: 0.26, gap: 0.14, count: 2, vol: 0.16, lp: 1800, vibrato: 28, vibDepth: 16 } },
+    { name: '반딧불 랜턴', concept: '낮고 믿음 가는 통화 목소리', friend: 'lantern', zone: 'plain', tone: { wave: 'sawtooth', f0: 420, f1: 320, dur: 0.36, gap: 0.18, count: 2, vol: 0.20, lp: 1100, vibrato: 20, vibDepth: 12 } },
+    { name: '소리 깃펜', concept: '1.2배속 경쾌한 전달 톤', friend: 'quill', zone: 'brisk', tone: { wave: 'sawtooth', f0: 640, f1: 460, dur: 0.24, gap: 0.12, count: 2, vol: 0.16, lp: 1900, vibrato: 26, vibDepth: 16 } },
+    { name: '찻잔 정령', concept: '부드러운 잔향 안내 톤', friend: 'teacup', zone: 'echo', tone: { wave: 'triangle', f0: 560, f1: 470, dur: 0.34, gap: 0.20, count: 2, vol: 0.22, lp: 1600, vibrato: 0, vibDepth: 0 } },
+    { name: '종이비행기', concept: '밤낮없이 달려가는 긴급 안내 톤', friend: 'plane', zone: 'plain', tone: { wave: 'sawtooth', f0: 380, f1: 260, dur: 0.46, gap: 0.22, count: 2, vol: 0.18, lp: 900, vibrato: 18, vibDepth: 14 } }
   ];
 
   /* ---------------------------------------------------------------
-     2. 마법 친구 2D SVG — 맑고 귀여운 일반 흰 거위 + 소품 정령 5종
-        · 구역 배경 미니 장식(찻잔·빗자루·가마솥) 포함
+     2. 친구 2D SVG — 맑고 귀여운 일반 흰 거위 + 아기 오리 + 소품 정령 5종
      --------------------------------------------------------------- */
   function svgWrap(inner) {
     return '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' + inner + '</svg>';
-  }
-  function svgMini(inner) {
-    return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' + inner + '</svg>';
   }
 
   var FRIEND_SVG = {
@@ -217,37 +217,10 @@
 
   function friendSvg(species) { return FRIEND_SVG[species] || FRIEND_SVG.goose; }
 
-  // 구역 배경 미니 장식 (찻잔 · 빗자루 · 가마솥)
-  var ZONE_ART = {
-    teacup: svgMini(
-      '<ellipse cx="32" cy="50" rx="22" ry="5.5" fill="#E7F0F2" stroke="#C4D6D3" stroke-width="1.8"/>' +
-      '<path d="M14 26 Q14 46 32 48 Q50 46 50 26 Z" fill="#FFFFFF" stroke="#1B4D5C" stroke-width="2" stroke-linejoin="round"/>' +
-      '<path d="M50 30 Q60 31 57 39 Q54 44 48 43" fill="none" stroke="#1B4D5C" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<ellipse cx="32" cy="27" rx="18" ry="3.6" fill="#E8B56A" stroke="#C98F3F" stroke-width="1.2"/>' +
-      '<path d="M26 20 Q23 15 27 11 Q29 8 26 4" fill="none" stroke="#C4D6D3" stroke-width="1.8" stroke-linecap="round"/>' +
-      '<path d="M38 20 Q35 15 39 11 Q41 8 38 4" fill="none" stroke="#C4D6D3" stroke-width="1.8" stroke-linecap="round"/>'
-    ),
-    broom: svgMini(
-      '<path d="M30 24 L58 6" stroke="#B58A5A" stroke-width="4.5" stroke-linecap="round"/>' +
-      '<path d="M30 24 Q18 28 8 52 Q22 56 40 46 Q44 34 30 24 Z" fill="#E8C27A" stroke="#B58A5A" stroke-width="2" stroke-linejoin="round"/>' +
-      '<path d="M20 38 Q26 34 34 38" fill="none" stroke="#D86F45" stroke-width="3" stroke-linecap="round"/>' +
-      '<path d="M14 50 L20 40 M22 52 L26 42 M32 50 L34 42" stroke="#B58A5A" stroke-width="1.4" stroke-linecap="round"/>' +
-      '<path d="M54 12 L55.4 15.2 L58.6 16.6 L55.4 18 L54 21.2 L52.6 18 L49.4 16.6 L52.6 15.2 Z" fill="#F2D27A"/>'
-    ),
-    cauldron: svgMini(
-      '<path d="M20 20 Q24 14 20 8 M32 18 Q36 12 32 5 M44 20 Q48 14 44 8" fill="none" stroke="#C4D6D3" stroke-width="2" stroke-linecap="round"/>' +
-      '<path d="M8 30 Q8 54 32 54 Q56 54 56 30 Z" fill="#1B4D5C" stroke="#143D4A" stroke-width="2" stroke-linejoin="round"/>' +
-      '<ellipse cx="32" cy="30" rx="24" ry="6" fill="#467D6C" stroke="#143D4A" stroke-width="2"/>' +
-      '<circle cx="21" cy="28" r="3" fill="#C9BBEA"/>' +
-      '<circle cx="33" cy="25" r="3.6" fill="#E8E0F8"/>' +
-      '<circle cx="43" cy="29" r="2.6" fill="#F2D27A"/>'
-    )
-  };
-
   /* ---------------------------------------------------------------
      3. 상태 저장 (localStorage) · 녹음 저장 (IndexedDB)
      --------------------------------------------------------------- */
-  var state = { friends: [], muted: false };
+  var state = { friends: [], muted: false, seeded: false };
   var selectedId = null;
   var voiceBlobs = {};
   var buffers = {};
@@ -257,14 +230,22 @@
   var motion = {}; // 친구별 배회 상태(저장 안 함)
   var wander = { raf: 0, last: 0, reduce: false };
 
+  // v6: 자동으로 깔려 있던 시드(기본) 친구 표시. 예전 저장본에 남아 있으면 거위/직접 부른 친구는 두고 시드만 조용히 치워요.
+  function isSeedFriend(a) {
+    return !!a && (a.seed === true || a.source === 'seed' || a.auto === true || a.preset === true);
+  }
+
   function loadState() {
     var parsed = null;
     try { parsed = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { parsed = null; }
     if (!parsed || typeof parsed !== 'object') return;
     state.muted = !!parsed.muted;
+    var needsSave = num(parsed.v, 0) < STATE_VER || parsed.seeded === true;
     if (Array.isArray(parsed.friends)) {
       state.friends = parsed.friends.filter(function (a) {
-        return a && typeof a.id === 'string' && SPECIES[a.species];
+        if (!a || typeof a.id !== 'string' || !SPECIES[a.species]) return false;
+        if (isSeedFriend(a)) { needsSave = true; return false; }
+        return true;
       }).map(function (a) {
         return {
           id: a.id,
@@ -275,14 +256,18 @@
           hasVoice: !!a.hasVoice,
           analysis: (a.analysis && typeof a.analysis === 'object' && typeof a.analysis.score === 'number') ? a.analysis : null,
           analysisAt: num(a.analysisAt, 0),
-          createdAt: num(a.createdAt, Date.now())
+          createdAt: num(a.createdAt, Date.now()),
+          source: 'user'
         };
       });
     }
+    // 완전 초기 상태(저장본 없음)에도 시드 친구는 절대 넣지 않아요 — 친구 0마리!
+    state.seeded = false;
+    if (needsSave) saveState();
   }
   function saveState() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ v: 3, muted: state.muted, friends: state.friends }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ v: STATE_VER, seeded: false, muted: state.muted, friends: state.friends }));
     } catch (e) {}
   }
 
@@ -325,9 +310,9 @@
 
   /* ---------------------------------------------------------------
      4. Web Audio 엔진 (녹음 재생 · 합성 소리 · 구역 효과 · 랭킹 톤)
-        · 햇살 찻상 = 원본 그대로
-        · 하늘 빗자루 = 1.2배속 경쾌
-        · 별빛 가마솥 = 잔향 에코(딜레이 + 피드백)
+        · 왼쪽 = 원본 소리 그대로
+        · 가운데 = 경쾌하게(1.2배)
+        · 오른쪽 = 잔향 에코(딜레이 + 피드백)
      --------------------------------------------------------------- */
   var audio = { ctx: null, master: null, rankGain: null };
   var activeVoices = [];
@@ -359,7 +344,7 @@
   function makeOutput(zone, destination) {
     var ctx = audio.ctx;
     var dest = destination || audio.master;
-    if (zone === 'cauldron' && ctx) {
+    if (zone === 'echo' && ctx) {
       var input = ctx.createGain();
       var dry = ctx.createGain(); dry.gain.value = 0.85;
       var wet = ctx.createGain(); wet.gain.value = 0.5;
@@ -429,7 +414,7 @@
   function playBuffer(buf, zone, friendId) {
     var ctx = audio.ctx;
     if (!ctx || !buf) return null;
-    var rate = zone === 'broom' ? 1.2 : 1.0;
+    var rate = zone === 'brisk' ? 1.2 : 1.0;
     var src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = rate;
@@ -458,7 +443,7 @@
     var ctx = audio.ctx;
     if (!ctx) return null;
     var spec = toneOverride || (SPECIES[speciesKey] || SPECIES.goose).call;
-    var rate = zone === 'broom' ? 1.2 : 1.0;
+    var rate = zone === 'brisk' ? 1.2 : 1.0;
     var out = makeOutput(zone, destination || audio.master);
     var nodes = [];
     var t = ctx.currentTime + 0.03;
@@ -504,7 +489,7 @@
       }
     };
     activeVoices.push(voice);
-    var tail = (t - ctx.currentTime) * 1000 + (zone === 'cauldron' ? 1800 : 500);
+    var tail = (t - ctx.currentTime) * 1000 + (zone === 'echo' ? 1800 : 500);
     setTimeout(function () {
       var idx = activeVoices.indexOf(voice);
       if (idx >= 0) activeVoices.splice(idx, 1);
@@ -523,9 +508,9 @@
      --------------------------------------------------------------- */
   var ANALYSIS_PITCH = { minHz: 70, maxHz: 600 };
   var CALL_STYLES = {
-    calm: { key: 'calm', name: '긴급·안심 상담형', desc: '낮고 차분한 목소리로 불안한 고객을 먼저 안심시키는 상담 스타일이에요. 누전·누수 같은 긴급 문의에 잘 맞아요.', zone: 'tea', industry: '누전·전기' },
-    kind: { key: 'kind', name: '예약·안내 친절형', desc: '균형 잡힌 목소리로 천천히 안내하고 예약을 정리하는 상담 스타일이에요. 매장·예약 문의에 잘 맞아요.', zone: 'cauldron', industry: '매장·예약' },
-    fast: { key: 'fast', name: '빠른 접수·배정형', desc: '밝고 또렷한 목소리로 증상과 주소를 빠르게 받아 접수하는 상담 스타일이에요. 인테리어·설비 문의에 잘 맞아요.', zone: 'broom', industry: '인테리어·설비' }
+    calm: { key: 'calm', name: '긴급·안심 상담형', desc: '낮고 차분한 목소리로 불안한 고객을 먼저 안심시키는 상담 스타일이에요. 누전·누수 같은 긴급 문의에 잘 맞아요.', zone: 'plain', industry: '누전·전기' },
+    kind: { key: 'kind', name: '예약·안내 친절형', desc: '균형 잡힌 목소리로 천천히 안내하고 예약을 정리하는 상담 스타일이에요. 매장·예약 문의에 잘 맞아요.', zone: 'echo', industry: '매장·예약' },
+    fast: { key: 'fast', name: '빠른 접수·배정형', desc: '밝고 또렷한 목소리로 증상과 주소를 빠르게 받아 접수하는 상담 스타일이에요. 인테리어·설비 문의에 잘 맞아요.', zone: 'brisk', industry: '인테리어·설비' }
   };
 
   function percentile(arr, p) {
@@ -808,7 +793,7 @@
       { label: '음색 균형', pts: Math.round(timbrePts * 10) / 10, max: 15 }
     ];
 
-    // 추천 AI 상담 스타일 · 작업대 구역
+    // 추천 AI 상담 스타일 · 소리 효과
     var styleKey;
     if (f0Hz != null) {
       if (f0Hz < 146) styleKey = 'calm';
@@ -1144,7 +1129,7 @@
       setText('#analysis-timbre', '--'); setText('#analysis-timbre-label', '따뜻함 ↔ 또렷함');
       setText('#analysis-style', '--');
       setText('#analysis-style-desc', '분석이 끝나면 내 목소리에 맞는 상담 스타일을 추천해요.');
-      setText('#analysis-zone', '추천 작업대 구역 · --');
+      setText('#analysis-zone', '추천 소리 효과 · --');
       setText('#analysis-breakdown', '아직 분석 전이에요.');
       if (warn) { warn.hidden = true; warn.textContent = ''; }
       if (gauge) gauge.setAttribute('aria-valuenow', '0');
@@ -1166,7 +1151,7 @@
       setText('#analysis-timbre', '분석 중...'); setText('#analysis-timbre-label', '');
       setText('#analysis-style', '분석 중...');
       setText('#analysis-style-desc', '목소리 샘플에서 주파수·음량·선명도를 계산하고 있어요.');
-      setText('#analysis-zone', '추천 작업대 구역 · --');
+      setText('#analysis-zone', '추천 소리 효과 · --');
       setText('#analysis-breakdown', '아직 분석 전이에요.');
       if (warn) { warn.hidden = true; warn.textContent = ''; }
       if (gauge) gauge.setAttribute('aria-valuenow', '0');
@@ -1195,7 +1180,7 @@
     setText('#analysis-timbre-label', rep.timbre.label + ' · 밝기 ' + Number(rep.timbre.brightness).toFixed(2) + ' · ZCR ' + rep.timbre.zcr + '/s');
     setText('#analysis-style', rep.style.name);
     setText('#analysis-style-desc', rep.style.desc);
-    setText('#analysis-zone', '추천 작업대 구역 · ' + rep.style.zoneName + ' (' + rep.style.zoneHint + ')');
+    setText('#analysis-zone', '추천 소리 효과 · ' + rep.style.zoneName + ' (' + rep.style.zoneHint + ')');
     setText('#analysis-breakdown', '이번 측정: ' + rep.breakdown.map(function (b) { return b.label + ' ' + b.pts + '/' + b.max; }).join(' · ') + ' = ' + rep.score + '점');
     if (wavBtn) wavBtn.disabled = false;
     if (applyBtn) applyBtn.disabled = false;
@@ -1210,7 +1195,7 @@
     lines.push('음량·선명도: RMS ' + rep.volume.rmsDb + 'dB (활성 ' + rep.volume.activeDb + 'dB) · SNR ' + rep.volume.snrDb + 'dB · ' + rep.volume.envLabel);
     lines.push('말소리 밀도: ' + rep.density.pct + '% (' + rep.density.label + ') · 음색 밝기: ' + rep.timbre.label + ' (Spectral Centroid ' + rep.timbre.centroidHz + 'Hz · ZCR ' + rep.timbre.zcr + '/s)');
     lines.push('AI 통화 적합도: ' + rep.score + '/100 (' + rep.breakdown.map(function (b) { return b.label + ' ' + b.pts + '/' + b.max; }).join(' · ') + ')');
-    lines.push('추천 AI 상담 스타일: ' + rep.style.name + ' · 추천 작업대 구역: ' + rep.style.zoneName + ' (' + rep.style.zoneHint + ')');
+    lines.push('추천 AI 상담 스타일: ' + rep.style.name + ' · 추천 소리 효과: ' + rep.style.zoneName + ' (' + rep.style.zoneHint + ')');
     if (rep.advisory) lines.push('녹음 안내: ' + rep.advisory);
     return lines.join('\n');
   }
@@ -1668,7 +1653,7 @@
     if (!el) return;
     el.classList.remove('is-on', 'is-off');
     if (!state.friends.length) {
-      el.textContent = '거위의 목소리 확인을 마치면 소리 공방이 열려요.';
+      el.textContent = '거위와 인사하면 초원에 첫 친구가 와요.';
     } else if (state.muted) {
       el.classList.add('is-off');
       el.textContent = '소리를 꺼 두었어요. 오른쪽 위 소리 켜기를 누르면 다시 울려요.';
@@ -1734,7 +1719,7 @@
       } else if (n) {
         selLabel.textContent = '친구를 누르면 이름과 소리 구역이 여기에 보여요. 잡아서 원하는 곳에 놓을 수도 있어요.';
       } else {
-        selLabel.textContent = '거위의 목소리 확인을 마치면 소리 공방이 열려요.';
+        selLabel.textContent = '거위와 인사하면 초원에 첫 친구가 와요.';
       }
     }
 
@@ -1761,9 +1746,9 @@
   }
 
   /* ---------------------------------------------------------------
-     7. 마법 친구 부르기 · 치우기 · 초기화
+     7. 친구 부르기 · 치우기 · 초기화
      --------------------------------------------------------------- */
-  // 새 친구는 공방 전체에서 기존 친구들과 가장 멀리 떨어진 자리에 나타나요 (첫 거위는 햇살 찻상 쪽에서).
+  // 새 친구는 초원 전체에서 기존 친구들과 가장 멀리 떨어진 자리에 나타나요 (첫 친구는 왼쪽 위 잔디에서).
   function pickSlot() {
     if (!state.friends.length) return { x: 0.20, y: 0.42 };
     var best = { x: 0.5, y: 0.45 }, bestD = -1;
@@ -2265,7 +2250,8 @@
         hasVoice: !!blob,
         analysis: blob ? (rec.analysis || null) : null,
         analysisAt: (blob && rec.analysis) ? rec.analysis.measuredAt : 0,
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        source: 'user'
       };
       state.friends.push(friend);
       if (blob) {
@@ -2336,7 +2322,7 @@
   }
 
   /* ---------------------------------------------------------------
-     9. 마법 친구 더 부르기 모달
+     9. 친구 더 부르기 모달
      --------------------------------------------------------------- */
   function initSpecies() {
     var modal = $('#species-modal');
@@ -2396,7 +2382,7 @@
     if (!audio.ctx) return;
     resumeAudio();
     if (rankVoice) { stopVoice(rankVoice); rankVoice = null; }
-    var zone = data.zone || 'tea';
+    var zone = data.zone || 'plain';
     var v = synthCall('goose', zone, audio.rankGain, data.tone);
     if (v) rankVoice = v;
     var cards = $$('.rank-card');
@@ -2410,8 +2396,8 @@
       document.dispatchEvent(new CustomEvent('studio:tone', { detail: { index: i, name: data.name } }));
     } catch (e) {}
     if (rankTimers[i]) clearTimeout(rankTimers[i]);
-    var rate = zone === 'broom' ? 1.2 : 1.0;
-    var dur = ((data.tone.dur + data.tone.gap) * data.tone.count / rate) * 1000 + (zone === 'cauldron' ? 1700 : 550);
+    var rate = zone === 'brisk' ? 1.2 : 1.0;
+    var dur = ((data.tone.dur + data.tone.gap) * data.tone.count / rate) * 1000 + (zone === 'echo' ? 1700 : 550);
     rankTimers[i] = setTimeout(function () {
       var c = $$('.rank-card')[i];
       if (c) c.classList.remove('is-playing');
@@ -2437,7 +2423,7 @@
   /* ---------------------------------------------------------------
      10-b. 합창단 만들기 (유튜브 쇼츠)
         · 공방 친구들의 녹음/합성음을 OfflineAudioContext로 도-미-솔-도 화음·리듬으로 믹싱 (약 8초)
-        · 구역 효과: 햇살 찻상 원본 · 하늘 빗자루 1.2배속 · 별빛 가마솥 잔향 에코
+        · 위치별 소리 효과: 원본 소리 · 경쾌하게(1.2배) · 잔향 에코
         · 합창 WAV 다운로드 · 9:16(720×1280) 캔버스 리듬 영상 MediaRecorder 다운로드
         · 유튜브 쇼츠 제목·설명·해시태그 복사
      --------------------------------------------------------------- */
@@ -2525,8 +2511,8 @@
       }
       var zoneInputs = {};
       function zoneInput(zone) {
-        if (zone !== 'cauldron') return master;
-        if (zoneInputs.cauldron) return zoneInputs.cauldron;
+        if (zone !== 'echo') return master;
+        if (zoneInputs.echo) return zoneInputs.echo;
         var input = ctx.createGain();
         var dry = ctx.createGain(); dry.gain.value = 0.85;
         var wet = ctx.createGain(); wet.gain.value = 0.42;
@@ -2536,13 +2522,13 @@
         input.connect(dry); dry.connect(master);
         input.connect(delay); delay.connect(lp); lp.connect(wet); wet.connect(master);
         lp.connect(fb); fb.connect(delay);
-        zoneInputs.cauldron = input;
+        zoneInputs.echo = input;
         return input;
       }
       events.forEach(function (ev) {
         var srcBuf = bufs[ev.friendId];
         if (!srcBuf) return;
-        var zoneRate = ev.zone === 'broom' ? 1.2 : 1.0;
+        var zoneRate = ev.zone === 'brisk' ? 1.2 : 1.0;
         var rate = Math.pow(2, ev.semis / 12) * zoneRate;
         var offset = 0.02;
         var srcDur = ev.dur * rate;
@@ -2747,7 +2733,7 @@
     var title = '이음선 소리 합창단 · 내 목소리로 만든 AI 전화 상담 합창 #Shorts';
     var desc = [
       '내 목소리를 녹음해서 만든 소리 공방 합창단이에요.',
-      '거위와 마법 친구들의 목소리를 도-미-솔-도 화음과 리듬으로 섞어 짧은 합창 쇼츠를 만들었어요.',
+      '거위와 친구들의 목소리를 도-미-솔-도 화음과 리듬으로 섞어 짧은 합창 쇼츠를 만들었어요.',
       '이음선은 사장님 목소리로 070 AI 전화 상담을 받아 주는 서비스예요. 목소리 분석 리포트와 합창단은 https://ieumseon.github.io 에서 바로 체험할 수 있어요.'
     ].join('\n');
     var tags = '#이음선 #소리합창단 #AI목소리 #AI전화상담 #쇼츠 #Shorts';
@@ -3004,13 +2990,6 @@
           updateChrome();
         }
       }).catch(function () {});
-    });
-
-    var emptyGoose = $('#studio-empty-goose');
-    if (emptyGoose) emptyGoose.innerHTML = friendSvg('goose');
-
-    $$('.studio-zone-art[data-art]').forEach(function (el) {
-      el.innerHTML = ZONE_ART[el.dataset.art] || '';
     });
 
     initVerify();

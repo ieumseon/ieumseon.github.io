@@ -1,4 +1,4 @@
-/* 이음선 (ieumseon) — v4 체험: 작은 마녀의 소리 공방 · 거위 목소리 확인(2.5초) · 실제 음향 분석 리포트 · 합창단 만들기(유튜브 쇼츠) · 이달의 인기 소리 랭킹 */
+/* 이음선 (ieumseon) — v6 체험: 따뜻한 초원 소리 공방 · 직접 만든 친구만 표시 · 거위 목소리 확인(2.5초) · 실제 음향 분석 리포트 · 합창단 만들기(유튜브 쇼츠) · 이달의 인기 소리 랭킹 */
 
 /* ---------- 공통: 모달 ---------- */
 .studio-modal {
@@ -257,7 +257,7 @@ body.studio-locked { overflow: hidden; }
   color: var(--slate);
 }
 
-/* ---------- 마법 친구 더 부르기 모달 ---------- */
+/* ---------- 친구 더 부르기 모달 ---------- */
 .species-card { width: min(520px, 100%); }
 .species-title {
   font-size: 1.24rem;
@@ -296,7 +296,7 @@ body.studio-locked { overflow: hidden; }
 
 /* ---------- 내 소리 공방 섹션 ---------- */
 #studio {
-  background: linear-gradient(180deg, #EEF5EE 0%, #F2F6EF 46%, var(--paper) 100%);
+  background: linear-gradient(180deg, #F4FBF6 0%, #EFF8F1 46%, var(--paper) 100%);
   padding-top: clamp(48px, 6.5vw, 88px);
 }
 .studio-hl {
@@ -329,24 +329,25 @@ body.studio-locked { overflow: hidden; }
 .studio-head-cta .btn { padding: 14px 22px; }
 .studio-cta-note { font-size: 0.79rem; color: var(--slate); line-height: 1.5; }
 #studio.has-friends .studio-head-cta { display: none; }
-#studio:not(.has-friends) .studio-mute { display: none; }
 
 .studio-board { position: relative; min-width: 0; }
+/* ---------- 따뜻한 수채화풍 초원 스테이지 (v6) ----------
+   위쪽은 맑은 하늘·아침 햇살(#F4FBF6 에서 #E8F6EC),
+   아래 78%는 겹겹이 부드러운 초원 언덕(연두~세이지~클로버 그린 그라데이션 3겹) + 풀잎 다발·들꽃 점.
+   벽·칸 테두리·구역 아이콘·라벨·빛 번짐 없이, 오직 맑은 초원과 사용자가 만든 친구들만 보여요. */
 .studio-stage {
   position: relative;
   height: clamp(380px, 47vw, 540px);
   border-radius: 30px;
   overflow: hidden;
   border: 1px solid rgba(27, 77, 92, 0.07);
-  background:
-    radial-gradient(64% 48% at 50% -8%, rgba(255, 248, 228, 0.95) 0%, rgba(255, 248, 228, 0) 72%),
-    linear-gradient(180deg, #F7FAF4 0%, #EEF5EE 52%, #E5F1E9 100%);
+  background: linear-gradient(180deg, #F4FBF6 0%, #EAF7EE 34%, #E1F3E6 100%);
   box-shadow: 0 34px 70px -46px rgba(23, 61, 74, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
 }
-/* 부드러운 햇살 줄기 (울타리 패턴 제거) */
+/* 아침 햇살: 오른쪽 위 포근한 해 빛무리 + 왼쪽 위 맑은 하늘 반짝임 + 작은 햇살 점 */
 .studio-stage::before {
   content: "";
   position: absolute;
@@ -354,133 +355,57 @@ body.studio-locked { overflow: hidden; }
   z-index: 0;
   pointer-events: none;
   background:
-    linear-gradient(118deg, rgba(255, 243, 210, 0.62) 0%, rgba(255, 243, 210, 0.16) 26%, rgba(255, 243, 210, 0) 48%),
-    radial-gradient(34% 30% at 86% 8%, rgba(255, 233, 180, 0.34) 0%, rgba(255, 233, 180, 0) 100%);
+    radial-gradient(40% 46% at 84% 2%, rgba(255, 246, 212, 0.95) 0%, rgba(255, 246, 212, 0.42) 32%, rgba(255, 246, 212, 0) 70%),
+    radial-gradient(30% 36% at 10% 0%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(2.2% 3.2% at 24% 9%, rgba(255, 236, 168, 0.9) 0%, rgba(255, 236, 168, 0) 100%),
+    radial-gradient(1.8% 2.6% at 55% 6%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(2.0% 2.8% at 40% 15%, rgba(255, 236, 168, 0.8) 0%, rgba(255, 236, 168, 0) 100%);
 }
-/* 바닥의 아주 옅은 나무빛 결 (아치 선반·울타리 선 없이 부드러운 바닥만) */
-.studio-stage::after {
-  content: "";
+/* 초원: 아래 78%에 부드러운 곡선 언덕 3겹(수채화풍 그라데이션) + 풀잎 다발·들꽃 점 */
+.studio-meadow {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 26px;
-  z-index: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(233, 211, 176, 0) 0%, rgba(233, 211, 176, 0.32) 100%);
-}
-
-/* ---------- 열린 소리 공방 캔버스 ----------
-   세로 아치 칸·테두리·배경 박스 100% 제거!
-   하나의 넓고 부드러운 파스텔 공방 위에 왼쪽(햇살 찻상)·가운데(하늘 빗자루)·오른쪽(별빛 가마솥)의
-   테두리 없는 원형 빛 번짐(radial-gradient)과 바닥 근처 작은 아이콘·라벨 알약만 두어
-   구역을 은은하게 알려요. 친구들은 이 빛 사이를 자유롭게 걸어다녀요. */
-.studio-zones {
-  position: absolute;
-  inset: 0;
+  height: 78%;
   z-index: 1;
   pointer-events: none;
 }
-.studio-zone {
+.meadow-hills,
+.meadow-details {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 33.3333%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 1px;
-  min-width: 0;
-  padding: 0 4px 10px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  pointer-events: none;
-}
-.zone-tea { left: 0; }
-.zone-broom { left: 33.3333%; }
-.zone-cauldron { left: 66.6667%; }
-/* 테두리·박스 없이 은은하게 번지는 원형 빛 번짐 */
-.studio-zone::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 54%;
-  z-index: 0;
-  width: clamp(150px, 24vw, 310px);
-  aspect-ratio: 1 / 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 0;
-  box-shadow: none;
-  pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, rgba(255, 231, 172, 0.80) 0%, rgba(255, 231, 172, 0.42) 40%, rgba(255, 231, 172, 0) 71%);
-}
-.zone-broom::before {
-  background: radial-gradient(circle at 50% 50%, rgba(178, 222, 242, 0.72) 0%, rgba(178, 222, 242, 0.36) 40%, rgba(178, 222, 242, 0) 71%);
-}
-.zone-cauldron::before {
-  background: radial-gradient(circle at 50% 50%, rgba(210, 200, 245, 0.76) 0%, rgba(210, 200, 245, 0.38) 40%, rgba(210, 200, 245, 0) 71%);
-}
-.studio-zone > span { position: relative; z-index: 1; }
-.studio-zone-art {
+  inset: 0;
+  width: 100%;
+  height: 100%;
   display: block;
-  width: clamp(30px, 4.2vw, 50px);
-  margin-bottom: 3px;
-  opacity: 0.95;
-  filter: drop-shadow(0 6px 8px rgba(23, 61, 74, 0.12));
 }
-.studio-zone-art svg { width: 100%; height: auto; }
-.studio-zone-name {
-  font-size: 0.78rem;
-  font-weight: 800;
-  line-height: 1.3;
-  color: var(--teal);
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 3px 10px;
-  white-space: nowrap;
-}
-.studio-zone-hint {
-  font-size: 0.66rem;
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--slate);
-  background: rgba(255, 255, 255, 0.8);
-  border-radius: 999px;
-  padding: 1px 7px;
-  white-space: nowrap;
-}
+.meadow-details { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.4)); }
 
-/* 부드러운 별 반짝임 */
-.studio-stars {
+/* 하늘의 은은한 햇살 반짝임 (초원 위가 아니라 위쪽 하늘에만) */
+.meadow-sparkles {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
 }
-.studio-stars i {
+.meadow-sparkles i {
   position: absolute;
   display: block;
   width: 10px;
   height: 10px;
-  background: #E9C86A;
+  background: #FFF2BF;
   clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
-  opacity: 0.55;
-  animation: studioTwinkle 3.6s ease-in-out infinite;
+  opacity: 0.75;
+  animation: studioTwinkle 4.2s ease-in-out infinite;
 }
-.studio-stars i:nth-child(1) { left: 5%; top: 12%; width: 9px; height: 9px; }
-.studio-stars i:nth-child(2) { left: 19%; top: 7%; width: 6px; height: 6px; background: #B9A9E4; animation-delay: -1.2s; }
-.studio-stars i:nth-child(3) { left: 36%; top: 11%; width: 11px; height: 11px; animation-delay: -2.1s; }
-.studio-stars i:nth-child(4) { left: 54%; top: 6%; width: 7px; height: 7px; background: #B9A9E4; animation-delay: -0.6s; }
-.studio-stars i:nth-child(5) { left: 66%; top: 12%; width: 8px; height: 8px; animation-delay: -2.8s; }
-.studio-stars i:nth-child(6) { left: 8%; top: 44%; width: 6px; height: 6px; background: #B9A9E4; animation-delay: -1.8s; }
-.studio-stars i:nth-child(7) { left: 46%; top: 40%; width: 7px; height: 7px; animation-delay: -3.1s; }
-.studio-stars i:nth-child(8) { left: 91%; top: 46%; width: 8px; height: 8px; background: #B9A9E4; animation-delay: -0.9s; }
+.meadow-sparkles i:nth-child(1) { left: 7%; top: 9%; width: 10px; height: 10px; }
+.meadow-sparkles i:nth-child(2) { left: 22%; top: 15%; width: 7px; height: 7px; background: #FFFFFF; animation-delay: -1.4s; }
+.meadow-sparkles i:nth-child(3) { left: 37%; top: 7%; width: 8px; height: 8px; animation-delay: -2.6s; }
+.meadow-sparkles i:nth-child(4) { left: 52%; top: 13%; width: 6px; height: 6px; background: #FFFFFF; animation-delay: -0.7s; }
+.meadow-sparkles i:nth-child(5) { left: 64%; top: 6%; width: 9px; height: 9px; animation-delay: -3.1s; }
+.meadow-sparkles i:nth-child(6) { left: 16%; top: 4%; width: 6px; height: 6px; background: #FFFFFF; animation-delay: -2.0s; }
 @keyframes studioTwinkle {
-  0%, 100% { opacity: 0.32; transform: scale(0.85) rotate(0deg); }
+  0%, 100% { opacity: 0.4; transform: scale(0.85) rotate(0deg); }
   50% { opacity: 0.95; transform: scale(1.12) rotate(10deg); }
 }
 
@@ -522,27 +447,32 @@ body.studio-locked { overflow: hidden; }
   inset: 0;
   z-index: 5;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
+  padding: 24px 16px 34px;
+  pointer-events: none;
+}
+.studio-empty-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 4px;
-  padding: 24px 18px;
+  max-width: min(420px, 100%);
+  padding: 20px 24px 22px;
+  border-radius: 26px;
   text-align: center;
-  background: rgba(247, 251, 247, 0.8);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 24px 50px -30px rgba(23, 61, 74, 0.5), 0 0 0 1px rgba(27, 77, 92, 0.05);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
-.studio-empty-goose {
-  width: clamp(92px, 16vw, 128px);
-  filter: drop-shadow(0 12px 12px rgba(23, 61, 74, 0.14));
-  animation: studioBob 2.4s ease-in-out infinite;
-}
-.studio-empty-goose svg { width: 100%; height: auto; }
 .studio-empty-title {
-  margin-top: 6px;
-  font-size: 1.12rem;
+  font-size: 1.1rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+  line-height: 1.4;
   color: var(--ink);
 }
 .studio-empty-sub {
@@ -587,7 +517,7 @@ body.studio-locked { overflow: hidden; }
   transform: translateX(-50%);
   border-radius: 50%;
   border: 2px solid transparent;
-  background: radial-gradient(ellipse at center, rgba(27, 77, 92, 0.20) 0%, rgba(27, 77, 92, 0) 72%);
+  background: radial-gradient(ellipse at center, rgba(42, 92, 60, 0.26) 0%, rgba(42, 92, 60, 0) 72%);
   pointer-events: none;
   z-index: -1;
   transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, width 0.18s ease, height 0.18s ease, bottom 0.18s ease;
@@ -646,10 +576,6 @@ body.studio-locked { overflow: hidden; }
   0%, 100% { transform: scaleY(1) translateY(0); }
   50% { transform: scaleY(1.028) translateY(-1px); }
 }
-@keyframes studioBob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
 @keyframes studioHop {
   0%, 100% { transform: translateY(0) scale(1); }
   35% { transform: translateY(-10px) scale(1.05, 0.97); }
@@ -662,8 +588,7 @@ body.studio-locked { overflow: hidden; }
   animation: studioBlink 4.8s infinite;
 }
 .verify-figure .studio-eye,
-.species-opt .studio-eye,
-.studio-empty-goose .studio-eye {
+.species-opt .studio-eye {
   transform-box: fill-box;
   transform-origin: center;
   animation: studioBlink 4.8s infinite;
@@ -731,8 +656,9 @@ body.studio-locked { overflow: hidden; }
   max-width: 148px;
   padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(27, 77, 92, 0.12);
+  box-shadow: 0 4px 10px -6px rgba(23, 61, 74, 0.45);
   font-size: 0.74rem;
   font-weight: 800;
   line-height: 1.4;
@@ -1397,9 +1323,7 @@ body.studio-locked { overflow: hidden; }
 }
 
 @media (max-width: 380px) {
-  .studio-zone-name { font-size: 0.72rem; padding: 3px 8px; }
-  .studio-zone-hint { font-size: 0.63rem; padding: 1px 6px; }
-  .studio-zone-art { width: clamp(34px, 12vw, 52px); }
+  .studio-empty-card { padding: 16px 16px 18px; }
   .studio-friend { width: clamp(62px, 20vw, 84px); }
   .studio-mute { padding: 8px 11px 8px 9px; font-size: 0.78rem; top: 10px; right: 10px; }
   .verify-top { gap: 10px; }
@@ -1411,7 +1335,6 @@ body.studio-locked { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .studio-figure,
-  .studio-empty-goose,
   .verify-figure svg,
   .studio-friend .studio-eye,
   .verify-figure .studio-eye,
@@ -1420,7 +1343,7 @@ body.studio-locked { overflow: hidden; }
   .studio-friend.is-walking .studio-figure,
   .studio-friend.is-resting .studio-figure,
   .studio-figure svg,
-  .studio-stars i,
+  .meadow-sparkles i,
   .rank-card.is-playing .rank-wave i,
   .verify-rec-btn[data-recording="true"]::after,
   .studio-auto.is-on::before { animation: none !important; }
