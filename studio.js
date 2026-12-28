@@ -1,4 +1,4 @@
-/* 이음선 (ieumseon) — v4 체험: 작은 마녀의 소리 공방 · 거위 목소리 확인(2.5초) · 실제 음향 분석 리포트 · 이달의 인기 소리 랭킹 */
+/* 이음선 (ieumseon) — v5 체험: 벽 없는 열린 소리 공방 · 전체 자유 횡단·휴식(walk↔rest)·겹침 · 거위·아기 오리·마법 친구들 · 2.5초 녹음 · 실제 음향 분석 리포트 · 이달의 인기 소리 랭킹 */
 (function () {
   'use strict';
 
@@ -23,6 +23,10 @@
       ko: '거위', defaultName: '내 거위', bubbles: ['꽥!', '꽥꽥!'],
       call: { wave: 'sawtooth', f0: 620, f1: 430, dur: 0.30, gap: 0.16, count: 2, vol: 0.20, lp: 1500, vibrato: 26, vibDepth: 18 }
     },
+    duck: {
+      ko: '아기 오리', defaultName: '아기 오리', bubbles: ['꽥꽥!', '꽉꽉!'],
+      call: { wave: 'triangle', f0: 560, f1: 400, dur: 0.18, gap: 0.10, count: 3, vol: 0.20, lp: 2300, vibrato: 30, vibDepth: 18 }
+    },
     quill: {
       ko: '소리 깃펜', defaultName: '내 깃펜', bubbles: ['사각사각!', '소록소록'],
       call: { wave: 'triangle', f0: 880, f1: 1180, dur: 0.10, gap: 0.06, count: 3, vol: 0.18, lp: 3200, vibrato: 0, vibDepth: 0 }
@@ -44,7 +48,7 @@
       call: { wave: 'sine', f0: 659, f1: 494, dur: 0.55, gap: 0.16, count: 2, vol: 0.20, lp: 1900, vibrato: 4, vibDepth: 10 }
     }
   };
-  var ADD_SPECIES = ['quill', 'lantern', 'teacup', 'plane', 'hourglass'];
+  var ADD_SPECIES = ['goose', 'duck', 'quill', 'lantern', 'teacup', 'plane', 'hourglass'];
 
   var ZONES = {
     tea: { name: '햇살 찻상', hint: '원본 소리' },
@@ -53,13 +57,13 @@
   };
   function zoneOf(x) { return x < 1 / 3 ? 'tea' : x < 2 / 3 ? 'broom' : 'cauldron'; }
 
-  // 자율 배회 범위: 친구가 지금 서 있는 구역(아치 선반 위쪽 공간) 안에서만 느긋하게 돌아다녀요.
-  var ZONE_BOUNDS = {
-    tea: { x0: 0.10, x1: 0.285, y0: 0.20, y1: 0.48 },
-    broom: { x0: 0.385, x1: 0.60, y0: 0.20, y1: 0.48 },
-    cauldron: { x0: 0.715, x1: 0.90, y0: 0.20, y1: 0.48 }
-  };
-  var WANDER_SPEED = 28; // px/s — 아장아장 느긋한 걸음
+  // 자유 횡단: 친구가 자기 구역 안에 갇히지 않고 공방 전체(좌우 8%~92%, 상하 14%~76%)를 자유롭게 걸어다녀요.
+  var ROAM = { x0: 0.08, x1: 0.92, y0: 0.14, y1: 0.76 };
+  var WANDER_SPEED_MIN = 22; // px/s — 친구마다 느긋한 아장아장 걸음이 조금씩 달라요(22~36)
+  var WANDER_SPEED_MAX = 36;
+  var REST_MIN_MS = 2200;    // 도착하면 2.2~5.5초 이 자리에서 쉬었다가 다시 출발
+  var REST_MAX_MS = 5500;
+  var DROP_REST_MS = 1500;   // 드래그해서 놓은 자리에서 잠깐 쉬는 시간
 
   var RANKS = [
     { name: '아침 거위', concept: '맑고 또렷한 첫인사 톤', friend: 'goose', zone: 'tea', tone: { wave: 'sawtooth', f0: 720, f1: 520, dur: 0.26, gap: 0.14, count: 2, vol: 0.16, lp: 1800, vibrato: 28, vibDepth: 16 } },
@@ -108,6 +112,34 @@
       '<g class="studio-eye"><circle cx="70" cy="44.5" r="3.4" fill="#17252B"/><circle cx="71" cy="43.3" r="1.15" fill="#FFFFFF"/></g>' +
       '<ellipse cx="41" cy="55.5" rx="5.2" ry="3" fill="#F7B6A0" opacity="0.8"/>' +
       '<ellipse cx="79" cy="55.5" rx="5.2" ry="3" fill="#F7B6A0" opacity="0.8"/>'
+    ),
+    // 몽글몽글 크림 노란 아기 오리 — 넓적한 주황 부리·물갈퀴 발·살짝 핑크 볼·눈 깜박임 (모자·가방 없음)
+    duck: svgWrap(
+      // 주황 물갈퀴 발
+      '<rect x="45" y="96" width="7" height="12" rx="3.5" fill="#F2A24B"/>' +
+      '<rect x="68" y="96" width="7" height="12" rx="3.5" fill="#F2A24B"/>' +
+      '<path d="M35 112 Q35 107.5 41 107.5 L52 107.5 Q58 107.5 58 112 Q58 115 54 115 L39 115 Q35 115 35 112 Z" fill="#F2A24B"/>' +
+      '<path d="M62 112 Q62 107.5 68 107.5 L79 107.5 Q85 107.5 85 112 Q85 115 81 115 L66 115 Q62 115 62 112 Z" fill="#F2A24B"/>' +
+      '<path d="M41 109 V114 M48 109 V114 M68 109 V114 M75 109 V114" stroke="#D9822B" stroke-width="1.2" stroke-linecap="round"/>' +
+      // 몽글 꼬리 · 둥근 크림 노란 몸통 · 머리
+      '<path d="M34 84 Q16 78 22 91 Q27 98 40 95 Z" fill="#FFF3C4" stroke="#E2C36E" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<ellipse cx="60" cy="82" rx="32" ry="26" fill="#FFF3C4" stroke="#E2C36E" stroke-width="2.5"/>' +
+      '<circle cx="60" cy="50" r="20" fill="#FFF8DC" stroke="#E2C36E" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="65" rx="13" ry="14" fill="#FFF8DC"/>' +
+      // 부드러운 날개 (한쪽 날개만 살짝 접은 모습)
+      '<path d="M39 74 Q27 82 35 93 Q43 99 54 91 Q46 87 45 79 Z" fill="#FFE9A6" stroke="#E2C36E" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M81 76 Q91 83 85 93 Q79 98 70 92 Q78 87 79 80 Z" fill="#FFE9A6" stroke="#E2C36E" stroke-width="2" stroke-linejoin="round"/>' +
+      // 머리 위 삐죽 깃털 두 가닥
+      '<path d="M55 32 Q57 24 61 30 Q64 22 68 30" fill="none" stroke="#E2C36E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+      // 넓적한 주황 부리 · 콧구멍 · 살짝 핑크 볼 · 눈 깜박임
+      '<path d="M49 55 Q60 49 71 55 Q70 63 60 65 Q50 63 49 55 Z" fill="#F2A24B" stroke="#D9822B" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M52 62 Q60 66 68 62" fill="none" stroke="#D9822B" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<circle cx="57" cy="55.5" r="1.1" fill="#C56F1F"/>' +
+      '<circle cx="63" cy="55.5" r="1.1" fill="#C56F1F"/>' +
+      '<g class="studio-eye"><circle cx="50.5" cy="45.5" r="3.4" fill="#17252B"/><circle cx="51.5" cy="44.3" r="1.15" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="69.5" cy="45.5" r="3.4" fill="#17252B"/><circle cx="70.5" cy="44.3" r="1.15" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="41.5" cy="56" rx="5" ry="2.9" fill="#F7B6A0" opacity="0.8"/>' +
+      '<ellipse cx="78.5" cy="56" rx="5" ry="2.9" fill="#F7B6A0" opacity="0.8"/>'
     ),
     quill: svgWrap(
       '<path d="M30 98 C36 66 58 40 94 24 C96 52 84 80 48 100 Z" fill="#F4FAF8" stroke="#1B4D5C" stroke-width="2.5" stroke-linejoin="round"/>' +
@@ -223,7 +255,7 @@
   var playTokens = {};
   var lastPlay = null;
   var motion = {}; // 친구별 배회 상태(저장 안 함)
-  var wander = { raf: 0, last: 0, reduce: false, yMax: 0.48 };
+  var wander = { raf: 0, last: 0, reduce: false };
 
   function loadState() {
     var parsed = null;
@@ -238,8 +270,8 @@
           id: a.id,
           species: a.species,
           name: String(a.name || SPECIES[a.species].defaultName).slice(0, 16),
-          x: clamp(num(a.x, 0.17), 0.07, 0.93),
-          y: clamp(num(a.y, 0.40), 0.14, 0.84),
+          x: clamp(num(a.x, 0.20), ROAM.x0, ROAM.x1),
+          y: clamp(num(a.y, 0.42), ROAM.y0, ROAM.y1),
           hasVoice: !!a.hasVoice,
           analysis: (a.analysis && typeof a.analysis === 'object' && typeof a.analysis.score === 'number') ? a.analysis : null,
           analysisAt: num(a.analysisAt, 0),
@@ -1007,12 +1039,11 @@
     }
     ensureAudio();
     armAuto();
-    // 클릭 재생 직후(1.6초)·입장 직후에는 잠시 멈춰 서서 소리에 집중하게 해요.
+    // 클릭 재생 직후(1.5초)·입장 직후에는 잠시 그 자리에서 쉬며 소리에 집중하게 해요.
     var mo = motion[a.id];
     if (mo) {
-      if (source === 'manual' || source === 'welcome') mo.pauseUntil = Math.max(mo.pauseUntil, Date.now() + 1500);
-      else if (source === 'drop') mo.pauseUntil = Math.max(mo.pauseUntil, Date.now() + 550);
-      if (mo.pauseUntil > Date.now()) setWalking(mo, false);
+      if (source === 'manual' || source === 'welcome') enterRest(mo, 1500);
+      else if (source === 'drop') enterRest(mo, 550);
     }
     var el = findFriendEl(a.id);
     if (el) sparkFriend(el, a);
@@ -1280,14 +1311,11 @@
     el.addEventListener('pointerenter', function (ev) {
       if (ev.pointerType && ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') return;
       var mo = motion[a.id];
-      if (mo) { mo.hover = true; setWalking(mo, false); }
+      if (mo) { mo.hover = true; holdMotion(mo); }
     });
     el.addEventListener('pointerleave', function () {
       var mo = motion[a.id];
-      if (mo) {
-        mo.hover = false;
-        if (mo.idleUntil) mo.idleUntil = Math.min(mo.idleUntil, Date.now() + 400);
-      }
+      if (mo) mo.hover = false;
     });
     el.addEventListener('focus', function () {
       var mo = motion[a.id];
@@ -1296,7 +1324,7 @@
       if (Date.now() - (mo.lastPointerTs || 0) < 900) return;
       var fv = false;
       try { fv = el.matches(':focus-visible'); } catch (e) { fv = false; }
-      if (fv) { mo.focus = true; setWalking(mo, false); }
+      if (fv) { mo.focus = true; holdMotion(mo); }
     });
     el.addEventListener('blur', function () {
       var mo = motion[a.id];
@@ -1308,7 +1336,12 @@
       if (drag) return;
       ensureAudio();
       var mo = motion[a.id];
-      if (mo) { mo.drag = true; mo.focus = false; mo.lastPointerTs = Date.now(); mo.tx = a.x; mo.ty = a.y; setWalking(mo, false); }
+      if (mo) {
+        mo.drag = true; mo.focus = false; mo.lastPointerTs = Date.now();
+        mo.tx = a.x; mo.ty = a.y;
+        // 드래그 중인 친구는 맨 앞(z-index: 999)에 놓고, 쉬기·걷기 동작은 잠시 멈춰요.
+        if (mo.el) { mo.el.classList.remove('is-walking', 'is-resting'); mo.el.style.zIndex = '999'; }
+      }
       var box = $('#studio-friends');
       var rect = box.getBoundingClientRect();
       var cx = rect.left + a.x * rect.width;
@@ -1331,13 +1364,17 @@
       if (!drag.moved && Math.sqrt(dx * dx + dy * dy) < DRAG_THRESHOLD) return;
       drag.moved = true;
       var rect = drag.rect;
-      var nx = clamp((ev.clientX - drag.offX - rect.left) / rect.width, 0.07, 0.93);
-      var ny = clamp((ev.clientY - drag.offY - rect.top) / rect.height, 0.14, 0.84);
+      var nx = clamp((ev.clientX - drag.offX - rect.left) / rect.width, ROAM.x0, ROAM.x1);
+      var ny = clamp((ev.clientY - drag.offY - rect.top) / rect.height, ROAM.y0, ROAM.y1);
       a.x = nx; a.y = ny;
       el.style.left = (nx * 100).toFixed(2) + '%';
       el.style.top = (ny * 100).toFixed(2) + '%';
       var z = zoneOf(nx);
-      if (el.dataset.zone !== z) el.dataset.zone = z;
+      if (el.dataset.zone !== z) {
+        el.dataset.zone = z;
+        el.setAttribute('aria-label', a.name + ' · ' + ZONES[z].name + ' · 목소리 듣기');
+        if (a.id === selectedId) updateChrome();
+      }
       var px = rect.left + nx * rect.width;
       var py = rect.top + ny * rect.height;
       if (Math.sqrt((px - drag.footX) * (px - drag.footX) + (py - drag.footY) * (py - drag.footY)) > 42) {
@@ -1356,11 +1393,13 @@
       if (mo) {
         mo.drag = false;
         mo.tx = a.x; mo.ty = a.y;
+        if (mo.el) mo.el.style.zIndex = String(Math.round(parseFloat((a.y * 100).toFixed(2))));
         if (moved) {
-          // 손을 떼면 새 위치(옮긴 구역) 안에서 다시 아장아장 돌아다녀요.
-          pickWanderTarget(mo);
-          mo.idleUntil = 0;
-          mo.pauseUntil = Math.max(mo.pauseUntil, Date.now() + 550);
+          // 놓은 자리에서 꼭 잠깐(약 1.5초) 쉬었다가 다시 온 공방을 자유롭게 돌아다녀요.
+          mo.restUntil = Date.now() + DROP_REST_MS;
+          setMotionState(mo, 'rest');
+        } else {
+          mo.restUntil = 0;
         }
       }
       if (!moved) return;
@@ -1416,13 +1455,18 @@
   }
 
   /* ---------------------------------------------------------------
-     5-b. 자율 배회: 제자리에 서 있지 않고 자기 구역 안을 아장아장 돌아다님
-          · 드래그 중 · 마우스 오버 · 키보드 포커스 · 클릭 재생 직후에는 정지
-          ·prefers-reduced-motion: reduce 이면 배회 없이 가만히 대기
+     5-b. 열린 공방 자유 횡단: walk ↔ rest 상태 머신
+          · 친구마다 공방 전체(ROAM: 좌우 8%~92%, 상하 14%~76%)에서 새 목표를 골라 아장아장 걸어감
+            (22~36px/s, 친구마다 속도가 조금씩 다르고 방향에 따라 scaleX 좌우 반전 + 걸음 바운스)
+          · 도착하면 2.2~5.5초 그 자리에서 쉼 (is-resting: 눈 깜빡임 + 부드러운 호흡·기울임)
+          · 서로 겹쳐 지나갈 수 있고, z-index = Math.round(y * 100)로 아래쪽(앞) 친구가 위에 그려짐 (드래그 중 999)
+          · 위치(x)가 바뀌면 data-zone이 실시간으로 바뀌어 그 자리 소리 효과가 재생됨
+          · 드래그 중 · 마우스 오버 · 키보드 포커스 때는 멈춰서 잡기 쉽게 함
+          · prefers-reduced-motion: reduce 이면 배회 없이 가만히 대기
      --------------------------------------------------------------- */
   function createMotion(el, a) {
     var stage = $('#studio-stage');
-    return {
+    var mo = {
       el: el,
       a: a,
       svg: el.querySelector('.studio-figure svg'),
@@ -1433,25 +1477,66 @@
       hover: false,
       focus: false,
       pauseUntil: 0,
-      idleUntil: Date.now() + 1400 + Math.random() * 1200,
-      walking: false,
+      state: 'rest',
+      restUntil: Date.now() + 1200 + Math.random() * 1400,
+      speed: WANDER_SPEED_MIN + Math.random() * (WANDER_SPEED_MAX - WANDER_SPEED_MIN),
       rectW: stage && stage.clientWidth ? stage.clientWidth : 350,
       rectH: stage && stage.clientHeight ? stage.clientHeight : 380
     };
+    // 깊이 정렬: 아래쪽(y가 큰) 친구가 위쪽 친구 앞에 그려져요 (z-index = Math.round(y * 100)).
+    el.style.zIndex = String(Math.round(parseFloat((a.y * 100).toFixed(2))));
+    el.dataset.state = mo.state;
+    el.classList.add('is-resting');
+    return mo;
   }
 
   function pickWanderTarget(mo) {
-    var b = ZONE_BOUNDS[zoneOf(mo.a.x)] || ZONE_BOUNDS.tea;
-    mo.tx = b.x0 + Math.random() * (b.x1 - b.x0);
-    var y1 = Math.min(b.y1, wander.yMax || b.y1);
-    var y0 = Math.min(b.y0, y1 - 0.06);
-    mo.ty = y0 + Math.random() * (y1 - y0);
+    var a = mo.a;
+    var rw = mo.rectW || 350, rh = mo.rectH || 380;
+    // 가까운 곳도 가고, 반대쪽 끝으로도 가로질러 가요.
+    var wantFar = Math.random() < 0.58;
+    var tx = a.x, ty = a.y;
+    for (var i = 0; i < 12; i++) {
+      var cx, cy;
+      if (wantFar) {
+        cx = a.x < 0.5
+          ? 0.52 + Math.random() * (ROAM.x1 - 0.52)
+          : ROAM.x0 + Math.random() * (0.48 - ROAM.x0);
+        cy = ROAM.y0 + Math.random() * (ROAM.y1 - ROAM.y0);
+      } else {
+        cx = clamp(a.x + (Math.random() - 0.5) * 0.34, ROAM.x0, ROAM.x1);
+        cy = clamp(a.y + (Math.random() - 0.5) * 0.34, ROAM.y0, ROAM.y1);
+      }
+      tx = cx; ty = cy;
+      var dpx = (tx - a.x) * rw, dpy = (ty - a.y) * rh;
+      if (Math.sqrt(dpx * dpx + dpy * dpy) >= (wantFar ? 110 : 34)) break;
+    }
+    mo.tx = tx;
+    mo.ty = ty;
   }
 
-  function setWalking(mo, on) {
-    if (!mo || mo.walking === on) return;
-    mo.walking = on;
-    if (mo.el) mo.el.classList.toggle('is-walking', on);
+  function setMotionState(mo, state) {
+    if (!mo) return;
+    mo.state = state;
+    if (!mo.el) return;
+    mo.el.classList.toggle('is-walking', state === 'walk');
+    mo.el.classList.toggle('is-resting', state === 'rest');
+    if (mo.el.dataset.state !== state) mo.el.dataset.state = state;
+  }
+
+  // 그 자리에서 잠깐(또는 restUntil까지) 쉬게 해요. 이미 쉬는 중이면 더 늦게까지 연장하고,
+  // 드래그 직후처럼 클래스가 떼어진 상태에서도 is-resting을 다시 붙여요.
+  function enterRest(mo, ms) {
+    if (!mo) return;
+    var until = Date.now() + Math.max(0, ms || 0);
+    mo.restUntil = Math.max(mo.state === 'rest' ? (mo.restUntil || 0) : 0, until);
+    setMotionState(mo, 'rest');
+  }
+
+  // 마우스 오버·키보드 포커스 중에는 걸음만 멈춰서 잡거나 누르기 쉽게 해요.
+  function holdMotion(mo) {
+    if (!mo || !mo.el) return;
+    mo.el.classList.remove('is-walking');
   }
 
   function setFace(mo, dir) {
@@ -1461,34 +1546,38 @@
     if (mo.el) mo.el.dataset.face = dir < 0 ? 'left' : 'right';
   }
 
-  function measureWanderRoom() {
-    // 구역 장식(찻잔·빗자루·가마솥) 위쪽까지만 돌아다니도록 화면 비율에 맞춰 높이를 계산해요.
-    var stage = $('#studio-stage');
-    if (!stage) return 0.48;
-    var h = stage.clientHeight || 380;
-    var art = $('.studio-zone-art');
-    if (!art) return 0.48;
-    var srect = stage.getBoundingClientRect();
-    var artTop = art.getBoundingClientRect().top - srect.top;
-    if (!(srect.height > 0 && artTop > 0)) return 0.48;
-    return clamp((artTop - 62) / h, 0.34, 0.62);
+  function placeFriend(mo) {
+    var a = mo.a;
+    if (!mo.el) return;
+    var xPct = parseFloat((a.x * 100).toFixed(2));
+    var yPct = parseFloat((a.y * 100).toFixed(2));
+    mo.el.style.left = xPct.toFixed(2) + '%';
+    mo.el.style.top = yPct.toFixed(2) + '%';
+    // 앞뒤 깊이: 아래쪽(앞)에 있는 친구가 위쪽(뒤) 친구 앞에 그려지게 z-index = Math.round(y * 100)
+    if (!mo.drag) mo.el.style.zIndex = String(Math.round(yPct));
+  }
+
+  // 지금 서 있는 x 위치의 구역(소리 효과)을 실시간으로 반영해요.
+  function updateZone(mo) {
+    var z = zoneOf(mo.a.x);
+    if (!mo.el || mo.el.dataset.zone === z) return;
+    mo.el.dataset.zone = z;
+    mo.el.setAttribute('aria-label', mo.a.name + ' · ' + ZONES[z].name + ' · 목소리 듣기');
+    if (mo.a.id === selectedId) updateChrome();
   }
 
   function refreshMotionRects(push) {
     var stage = $('#studio-stage');
     var w = stage && stage.clientWidth ? stage.clientWidth : 350;
     var h = stage && stage.clientHeight ? stage.clientHeight : 380;
-    wander.yMax = measureWanderRoom();
     Object.keys(motion).forEach(function (id) {
       var mo = motion[id];
       if (!mo) return;
       mo.rectW = w;
       mo.rectH = h;
-      if (push) {
-        mo.tx = mo.a.x;
-        mo.ty = mo.a.y;
-        mo.idleUntil = Date.now() + 600 + Math.random() * 1200;
-      }
+      if (push) { mo.tx = mo.a.x; mo.ty = mo.a.y; }
+      mo.tx = clamp(mo.tx, ROAM.x0, ROAM.x1);
+      mo.ty = clamp(mo.ty, ROAM.y0, ROAM.y1);
     });
   }
 
@@ -1502,33 +1591,45 @@
     for (var i = 0; i < ids.length; i++) {
       var mo = motion[ids[i]];
       if (!mo || !mo.el || !mo.a) continue;
-      if (mo.drag || mo.hover || mo.focus || now < mo.pauseUntil) { setWalking(mo, false); continue; }
-      if (now < mo.idleUntil) { setWalking(mo, false); continue; }
+      if (mo.drag || mo.hover || mo.focus) { holdMotion(mo); continue; }
+      if (now < mo.pauseUntil) { holdMotion(mo); continue; }
+      if (mo.state === 'rest') {
+        if (now < mo.restUntil) { setMotionState(mo, 'rest'); continue; }
+        // 쉬기 끝. 공방 전체에서 새 목표를 골라 출발!
+        pickWanderTarget(mo);
+        setMotionState(mo, 'walk');
+      }
       var px = (mo.tx - mo.a.x) * mo.rectW;
       var py = (mo.ty - mo.a.y) * mo.rectH;
       var plen = Math.sqrt(px * px + py * py);
-      if (plen < 1.5) {
-        mo.a.x = mo.tx;
-        mo.a.y = mo.ty;
-        mo.el.style.left = (mo.a.x * 100).toFixed(2) + '%';
-        mo.el.style.top = (mo.a.y * 100).toFixed(2) + '%';
-        setWalking(mo, false);
-        mo.idleUntil = now + 900 + Math.random() * 1800;
-        pickWanderTarget(mo);
+      if (plen < 0.5) {
+        mo.a.x = mo.tx; mo.a.y = mo.ty;
+        placeFriend(mo);
+        updateZone(mo);
+        mo.restUntil = now + REST_MIN_MS + Math.random() * (REST_MAX_MS - REST_MIN_MS);
+        setMotionState(mo, 'rest');
         continue;
       }
-      var step = Math.min(plen, WANDER_SPEED * dt);
-      mo.a.x = clamp(mo.a.x + (px / plen) * step / mo.rectW, 0.07, 0.93);
-      mo.a.y = clamp(mo.a.y + (py / plen) * step / mo.rectH, 0.12, 0.84);
-      mo.el.style.left = (mo.a.x * 100).toFixed(2) + '%';
-      mo.el.style.top = (mo.a.y * 100).toFixed(2) + '%';
+      var step = Math.min(plen, mo.speed * dt);
+      mo.a.x = clamp(mo.a.x + (px / plen) * step / mo.rectW, ROAM.x0, ROAM.x1);
+      mo.a.y = clamp(mo.a.y + (py / plen) * step / mo.rectH, ROAM.y0, ROAM.y1);
+      placeFriend(mo);
       if (Math.abs(px) > 3) setFace(mo, px < 0 ? -1 : 1);
-      setWalking(mo, true);
+      if (step >= plen) {
+        // 목표 지점에 도착. 여기서 2.2~5.5초 쉬어요.
+        mo.a.x = mo.tx; mo.a.y = mo.ty;
+        placeFriend(mo);
+        updateZone(mo);
+        mo.restUntil = now + REST_MIN_MS + Math.random() * (REST_MAX_MS - REST_MIN_MS);
+        setMotionState(mo, 'rest');
+      } else {
+        setMotionState(mo, 'walk');
+        updateZone(mo);
+      }
     }
   }
 
   function startWander() {
-    wander.yMax = measureWanderRoom();
     if (!wander.raf) wander.raf = requestAnimationFrame(wanderTick);
     var stage = $('#studio-stage');
     if (stage) stage.dataset.wandering = wander.reduce ? 'off' : 'on';
@@ -1631,7 +1732,7 @@
         var z = ZONES[zoneOf(sel.x)];
         selLabel.textContent = sel.name + ' · ' + SPECIES[sel.species].ko + ' · ' + z.name + ' (' + z.hint + ') · ' + (sel.hasVoice ? '내 녹음 목소리' : '기본 합성 소리');
       } else if (n) {
-        selLabel.textContent = '친구를 누르면 이름과 소리 구역이 여기에 보여요. 잡아서 다른 구역으로 옮길 수도 있어요.';
+        selLabel.textContent = '친구를 누르면 이름과 소리 구역이 여기에 보여요. 잡아서 원하는 곳에 놓을 수도 있어요.';
       } else {
         selLabel.textContent = '거위의 목소리 확인을 마치면 소리 공방이 열려요.';
       }
@@ -1662,21 +1763,21 @@
   /* ---------------------------------------------------------------
      7. 마법 친구 부르기 · 치우기 · 초기화
      --------------------------------------------------------------- */
-  var SLOTS = [[0.17, 0.40], [0.27, 0.32], [0.10, 0.36], [0.22, 0.46], [0.11, 0.46], [0.28, 0.42]];
+  // 새 친구는 공방 전체에서 기존 친구들과 가장 멀리 떨어진 자리에 나타나요 (첫 거위는 햇살 찻상 쪽에서).
   function pickSlot() {
-    var best = SLOTS[0], bestScore = -1;
-    SLOTS.forEach(function (s) {
+    if (!state.friends.length) return { x: 0.20, y: 0.42 };
+    var best = { x: 0.5, y: 0.45 }, bestD = -1;
+    for (var i = 0; i < 18; i++) {
+      var cx = ROAM.x0 + 0.04 + Math.random() * (ROAM.x1 - ROAM.x0 - 0.08);
+      var cy = ROAM.y0 + 0.06 + Math.random() * (ROAM.y1 - ROAM.y0 - 0.12);
       var minD = 1e9;
       state.friends.forEach(function (a) {
-        var d = Math.sqrt((a.x - s[0]) * (a.x - s[0]) + (a.y - s[1]) * (a.y - s[1]));
+        var d = Math.sqrt((a.x - cx) * (a.x - cx) + (a.y - cy) * (a.y - cy));
         if (d < minD) minD = d;
       });
-      if (minD > bestScore) { bestScore = minD; best = s; }
-    });
-    return {
-      x: clamp(best[0] + (Math.random() - 0.5) * 0.03, 0.07, 0.31),
-      y: clamp(best[1] + (Math.random() - 0.5) * 0.05, 0.20, 0.48)
-    };
+      if (minD > bestD) { bestD = minD; best = { x: cx, y: cy }; }
+    }
+    return best;
   }
   function newId() {
     return 'a' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
@@ -2969,7 +3070,7 @@
       if (mq) {
         var onMq = function (ev) {
           wander.reduce = !!ev.matches;
-          Object.keys(motion).forEach(function (id) { setWalking(motion[id], false); });
+          Object.keys(motion).forEach(function (id) { holdMotion(motion[id]); });
           if (stage) stage.dataset.wandering = wander.reduce ? 'off' : 'on';
         };
         if (mq.addEventListener) mq.addEventListener('change', onMq);
