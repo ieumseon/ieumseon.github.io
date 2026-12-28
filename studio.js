@@ -1719,7 +1719,7 @@
       } else if (n) {
         selLabel.textContent = '친구를 누르면 이름과 소리 구역이 여기에 보여요. 잡아서 원하는 곳에 놓을 수도 있어요.';
       } else {
-        selLabel.textContent = '거위와 인사하면 초원에 첫 친구가 와요.';
+        selLabel.textContent = '친구를 누르면 이름과 소리 효과가 여기에 보여요.';
       }
     }
 
