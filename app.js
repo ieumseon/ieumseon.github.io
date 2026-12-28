@@ -22,14 +22,14 @@
        · 노을·GPT-Live: 얼리버드 구독(노을급 AI 사용료 포함)
        · Anna Kim: 얼리버드 구독 + 프리미엄 음성 실비 차액
      --------------------------------------------------------------- */
-  var CONSOLE_BASE = 5000;      // 한국AI통신 Individual 월 기본 (KAT Cloud 개인 5,500)
-  var CONSOLE_INCLUDED_IN = 500; // 포함 수신 분
-  var CONSOLE_INCLUDED_OUT = 50; // 포함 발신 분
-  var TEL_NUMBER = 1220;        // 070 번호 유지비 (540~1,900 중간값)
-  var TEL_IN = 2.6;             // 수신 통화료 (2.1~3.1 중간값)
-  var TEL_OUT = 28.5;           // 발신 통화료 (26~31 중간값)
-  var IEUM_SUB = 9900;          // 얼리버드 구독 예상가
-  var PREMIUM_DIFF = 93;        // Anna Kim 191 - 노을 98
+  var CONSOLE_BASE = 5000;       // 한국AI통신 Individual 월 기본 (KAT Cloud 개인 5,500)
+  var CONSOLE_INCLUDED_IN = 500;  // 포함 수신 분
+  var CONSOLE_INCLUDED_OUT = 50;  // 포함 발신 분
+  var TEL_NUMBER = 1220;         // 070 번호 유지비 (540~1,900 중간값)
+  var TEL_IN = 2.6;              // 수신 통화료 (2.1~3.1 중간값)
+  var TEL_OUT = 28.5;            // 발신 통화료 (26~31 중간값)
+  var IEUM_SUB = 9900;           // 얼리버드 구독 예상가
+  var PREMIUM_DIFF = 93;         // Anna Kim 191 - 노을 98
 
   var MODELS = {
     mini:  { label: '오픈소스·미니', rate: 39,  mode: 'pass' },
@@ -46,8 +46,6 @@
   var oldTotal = $('#old-total');
   var newTotal = $('#new-total');
   var saveBar = $('#save-bar');
-  var saveAmount = $('#save-amount');
-  var savePct = $('#save-pct');
 
   function lineHtml(title, sub, amount) {
     return '<div class="line"><dt>' + title + (sub ? '<span class="rate">' + sub + '</span>' : '') + '</dt><dd>' + won(amount) + '</dd></div>';
@@ -127,10 +125,10 @@
     if (gap > 0) {
       var pct = oldSum > 0 ? Math.round((gap / oldSum) * 100) : 0;
       saveBar.classList.add('is-save');
-      saveBar.innerHTML = '이 통화량이면 이음선이 <strong id="save-amount">월 ' + won(gap) + '</strong> 더 싸요 <span class="pct" id="save-pct">(약 ' + pct + '% 절약)</span>';
+      saveBar.innerHTML = '이 통화량이면 이음선이 <strong>월 ' + won(gap) + '</strong> 더 싸요 <span class="pct">(약 ' + pct + '% 절약)</span>';
     } else if (gap < 0) {
       saveBar.classList.add('is-more');
-      saveBar.innerHTML = '이 통화량에서는 기존 콘솔이 <strong id="save-amount">월 ' + won(-gap) + '</strong> 더 저렴해요 <span class="pct" id="save-pct">(이음선 구독료가 고정으로 들어가요)</span>';
+      saveBar.innerHTML = '이 통화량에서는 기존 콘솔이 <strong>월 ' + won(-gap) + '</strong> 더 저렴해요 <span class="pct">(이음선 구독료가 고정으로 들어가요)</span>';
     } else {
       saveBar.classList.add('is-even');
       saveBar.innerHTML = '이 통화량에서는 두 요금이 비슷해요.';
@@ -145,14 +143,19 @@
   }
 
   /* ---------------------------------------------------------------
-     2. 사전 신청 폼 (FormSubmit AJAX)
+     2. 사전 신청 폼 (FormSubmit)
+     - 유효성 검사를 통과하면 숨은 iframe(ieum-sink)으로 폼을 보낸다.
+     - FormSubmit이 _next(같은 주소의 ?sent=1#apply)로 넘겨 주면 iframe의
+       load 이벤트에서 접수 완료 화면을 띄운다.
+     - JS가 없으면 폼이 그대로 FormSubmit으로 넘어가 thanks.html에서 끝난다.
      --------------------------------------------------------------- */
   var form = $('#apply-form');
   var done = $('#apply-done');
   var errEl = $('#form-error');
   var submitBtn = $('#apply-submit');
   var againBtn = $('#apply-again');
-  var ENDPOINT = 'https://formsubmit.co/ajax/cdecb81394c2db2874b9dba04094f1b1';
+  var sink = $('#ieum-sink');
+  var nextInput = form ? form.querySelector('input[name="_next"]') : null;
 
   function isEmailLike(v) {
     return /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(v);
@@ -162,7 +165,6 @@
     if (/^\+?82\d{8,10}$/.test(compact)) return true;
     return /^0\d{8,10}$/.test(compact);
   }
-
   function setFieldError(el, on) {
     if (!el) return;
     if (on) el.classList.add('field-error'); else el.classList.remove('field-error');
@@ -174,14 +176,55 @@
     var contact = $('#f-contact');
     var note = $('#f-note');
     var honey = $('#f-honey');
+    var submitting = false;
+    var submitTimer = null;
 
     [industry, volume, contact].forEach(function (el) {
       el.addEventListener('input', function () { setFieldError(el, false); });
       el.addEventListener('change', function () { setFieldError(el, false); });
     });
 
+    function resetSubmitState() {
+      if (submitTimer) { clearTimeout(submitTimer); submitTimer = null; }
+      submitting = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = '사전 신청 보내기';
+    }
+
+    function showDone() {
+      resetSubmitState();
+      form.reset();
+      form.hidden = true;
+      done.hidden = false;
+      errEl.hidden = true;
+      if (done.scrollIntoView) done.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function showSendError(message) {
+      resetSubmitState();
+      errEl.textContent = message;
+      errEl.hidden = false;
+    }
+
+    if (sink) {
+      sink.addEventListener('load', function () {
+        if (!submitting) return;
+        var href = '';
+        var search = '';
+        try { href = sink.contentWindow.location.href; search = sink.contentWindow.location.search; } catch (e) { href = ''; }
+        if (!href || href.indexOf('about:blank') === 0) return;
+        if (href.indexOf(location.origin) === 0 && /[?&]sent=1(&|$)/.test(search)) {
+          showDone();
+          try { history.replaceState(null, '', location.pathname + location.search + '#apply'); } catch (e) {}
+          return;
+        }
+        showSendError('지금은 전송이 되지 않았어요. 잠시 뒤 다시 한 번 눌러 주세요.');
+      });
+    }
+
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
+      if (submitting) return;
       errEl.hidden = true;
       errEl.textContent = '';
 
@@ -218,43 +261,24 @@
         return;
       }
 
+      submitting = true;
       submitBtn.disabled = true;
       submitBtn.textContent = '보내는 중이에요...';
+      errEl.hidden = true;
+      if (nextInput) nextInput.value = location.origin + location.pathname + '?sent=1#apply';
+      form.setAttribute('target', 'ieum-sink');
 
-      var payload = {
-        '업종': industry.value,
-        '월 통화량': volume.value,
-        '연락처': contactVal,
-        '궁금한 점': note.value.trim() || '(없음)',
-        _subject: '이음선 얼리버드 사전 신청',
-        _template: 'table',
-        _captcha: 'false',
-        _honey: ''
-      };
+      if (submitTimer) clearTimeout(submitTimer);
+      submitTimer = setTimeout(function () {
+        if (!submitting) return;
+        showSendError('응답이 조금 늦어지고 있어요. 잠시 뒤에도 화면이 그대로라면 다시 한 번 눌러 주세요.');
+      }, 25000);
 
-      fetch(ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
-      })
-        .then(function (res) {
-          return res.json().catch(function () { return {}; }).then(function (data) {
-            var ok = res.ok && (data && (data.success === true || String(data.success) === 'true'));
-            if (!ok) throw new Error((data && data.message) || ('HTTP ' + res.status));
-          });
-        })
-        .then(function () {
-          form.reset();
-          form.hidden = true;
-          done.hidden = false;
-          if (done.scrollIntoView) done.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        })
-        .catch(function () {
-          submitBtn.disabled = false;
-          submitBtn.textContent = '사전 신청 보내기';
-          errEl.textContent = '지금은 전송이 되지 않았어요. 잠시 뒤 다시 한 번 눌러 주세요.';
-          errEl.hidden = false;
-        });
+      try {
+        form.submit();
+      } catch (e) {
+        showSendError('지금은 전송이 되지 않았어요. 잠시 뒤 다시 한 번 눌러 주세요.');
+      }
     });
 
     if (againBtn) {
@@ -262,6 +286,7 @@
         done.hidden = true;
         form.hidden = false;
         errEl.hidden = true;
+        resetSubmitState();
         if (form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
         industry.focus();
       });

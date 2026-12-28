@@ -1076,6 +1076,7 @@ select.field-error, input.field-error, textarea.field-error {
 }
 ::placeholder { color: #93A5AC; opacity: 1; }
 
+.pf-sink { display: none; }
 .hp-field {
   position: absolute;
   top: 0;
