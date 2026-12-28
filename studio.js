@@ -1,4 +1,4 @@
-/* 이음선 (ieumseon) — v3 체험: 작은 마녀의 소리 공방 · 우편 거위 주문 확인 · 이달의 인기 소리 랭킹 */
+/* 이음선 (ieumseon) — v4 체험: 작은 마녀의 소리 공방 · 거위 목소리 확인(2.5초) · 실제 음향 분석 리포트 · 이달의 인기 소리 랭킹 */
 (function () {
   'use strict';
 
@@ -8,19 +8,19 @@
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function num(v, fallback) { var n = Number(v); return isFinite(n) ? n : fallback; }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
-  function fmtTime(ms) { var s = Math.floor(Math.max(0, ms) / 1000); return '00:' + pad2(Math.min(15, s)); }
+  function fmtRecSec(ms) { return (Math.min(MAX_REC_MS, Math.max(0, ms)) / 1000).toFixed(1); }
 
   /* ---------------------------------------------------------------
      1. 설정: 마법 친구 · 소리 구역 · 랭킹 예시
      --------------------------------------------------------------- */
-  var MAX_REC_MS = 15000;
+  var MAX_REC_MS = 2500;
   var AUTO_SEC = 6;
   var DRAG_THRESHOLD = 6;
   var STORE_KEY = 'ieumseon.studio.v3';
 
   var SPECIES = {
     goose: {
-      ko: '우편 거위', defaultName: '내 우편 거위', bubbles: ['꽥!', '꽥꽥!'],
+      ko: '거위', defaultName: '내 거위', bubbles: ['꽥!', '꽥꽥!'],
       call: { wave: 'sawtooth', f0: 620, f1: 430, dur: 0.30, gap: 0.16, count: 2, vol: 0.20, lp: 1500, vibrato: 26, vibDepth: 18 }
     },
     quill: {
@@ -62,7 +62,7 @@
   var WANDER_SPEED = 28; // px/s — 아장아장 느긋한 걸음
 
   var RANKS = [
-    { name: '아침 우편 거위', concept: '맑고 또렷한 첫인사 톤', friend: 'goose', zone: 'tea', tone: { wave: 'sawtooth', f0: 720, f1: 520, dur: 0.26, gap: 0.14, count: 2, vol: 0.16, lp: 1800, vibrato: 28, vibDepth: 16 } },
+    { name: '아침 거위', concept: '맑고 또렷한 첫인사 톤', friend: 'goose', zone: 'tea', tone: { wave: 'sawtooth', f0: 720, f1: 520, dur: 0.26, gap: 0.14, count: 2, vol: 0.16, lp: 1800, vibrato: 28, vibDepth: 16 } },
     { name: '반딧불 랜턴', concept: '낮고 믿음 가는 통화 목소리', friend: 'lantern', zone: 'tea', tone: { wave: 'sawtooth', f0: 420, f1: 320, dur: 0.36, gap: 0.18, count: 2, vol: 0.20, lp: 1100, vibrato: 20, vibDepth: 12 } },
     { name: '소리 깃펜', concept: '1.2배속 경쾌한 전달 톤', friend: 'quill', zone: 'broom', tone: { wave: 'sawtooth', f0: 640, f1: 460, dur: 0.24, gap: 0.12, count: 2, vol: 0.16, lp: 1900, vibrato: 26, vibDepth: 16 } },
     { name: '찻잔 정령', concept: '부드러운 잔향 안내 톤', friend: 'teacup', zone: 'cauldron', tone: { wave: 'triangle', f0: 560, f1: 470, dur: 0.34, gap: 0.20, count: 2, vol: 0.22, lp: 1600, vibrato: 0, vibDepth: 0 } },
@@ -70,7 +70,7 @@
   ];
 
   /* ---------------------------------------------------------------
-     2. 마법 친구 2D SVG — 우편 거위(마녀 모자·편지 가방) + 소품 정령 5종
+     2. 마법 친구 2D SVG — 맑고 귀여운 일반 흰 거위 + 소품 정령 5종
         · 구역 배경 미니 장식(찻잔·빗자루·가마솥) 포함
      --------------------------------------------------------------- */
   function svgWrap(inner) {
@@ -81,40 +81,33 @@
   }
 
   var FRIEND_SVG = {
+    // 맑고 귀여운 일반 흰 거위 — 마녀 모자·리본·편지 가방 없이 둥근 몸과 주황 부리·발, 핑크 볼, 눈 깜박임
     goose: svgWrap(
-      // 발
-      '<rect x="44" y="97" width="7" height="12" rx="3.5" fill="#F2A24B"/>' +
-      '<rect x="69" y="97" width="7" height="12" rx="3.5" fill="#F2A24B"/>' +
-      '<ellipse cx="45" cy="110" rx="11" ry="4.4" fill="#F2A24B"/>' +
-      '<ellipse cx="75" cy="110" rx="11" ry="4.4" fill="#F2A24B"/>' +
-      // 꼬리 · 몸통 · 머리 · 목
-      '<path d="M32 82 Q15 76 21 90 Q26 98 39 94 Z" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5" stroke-linejoin="round"/>' +
+      // 주황 물갈퀴 발
+      '<rect x="44" y="96" width="7" height="12" rx="3.5" fill="#F2A24B"/>' +
+      '<rect x="69" y="96" width="7" height="12" rx="3.5" fill="#F2A24B"/>' +
+      '<path d="M34 111 Q34 106.5 40 106.5 L52 106.5 Q58 106.5 58 111 Q58 114 54 114 L38 114 Q34 114 34 111 Z" fill="#F2A24B"/>' +
+      '<path d="M64 111 Q64 106.5 70 106.5 L82 106.5 Q88 106.5 88 111 Q88 114 84 114 L68 114 Q64 114 64 111 Z" fill="#F2A24B"/>' +
+      '<path d="M41 108 V113 M48 108 V113 M71 108 V113 M78 108 V113" stroke="#D9822B" stroke-width="1.2" stroke-linecap="round"/>' +
+      // 꼬리 · 둥근 몸통 · 머리 · 목
+      '<path d="M33 82 Q15 77 21 90 Q26 97 39 94 Z" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5" stroke-linejoin="round"/>' +
       '<ellipse cx="60" cy="80" rx="33" ry="27" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5"/>' +
-      '<circle cx="60" cy="49" r="21" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5"/>' +
-      '<ellipse cx="60" cy="65" rx="14" ry="15" fill="#FFFFFF"/>' +
-      // 날개
-      '<ellipse cx="32" cy="83" rx="8.5" ry="14" fill="#EDF4F2" stroke="#C4D6D3" stroke-width="2" transform="rotate(14 32 83)"/>' +
-      '<ellipse cx="88" cy="83" rx="8.5" ry="14" fill="#EDF4F2" stroke="#C4D6D3" stroke-width="2" transform="rotate(-14 88 83)"/>' +
-      // 편지 가방 멜빵 + 가방
-      '<path d="M38 68 Q62 84 88 82" fill="none" stroke="#B56A45" stroke-width="3.6" stroke-linecap="round"/>' +
-      '<rect x="80" y="80" width="24" height="19" rx="6" fill="#D98C5F" stroke="#B56A45" stroke-width="2"/>' +
-      '<path d="M80 86 H104" stroke="#B56A45" stroke-width="1.8"/>' +
-      '<rect x="87" y="88" width="10" height="7" rx="1.5" fill="#FBFCFA" stroke="#B56A45" stroke-width="1.2"/>' +
-      '<path d="M87 88.5 L92 92.2 L97 88.5" fill="none" stroke="#B56A45" stroke-width="1.2" stroke-linejoin="round"/>' +
-      // 부리 · 눈 · 볼
-      '<path d="M51 54 Q60 48 69 54 Q68 64 60 66 Q52 64 51 54 Z" fill="#F2A24B" stroke="#D9822B" stroke-width="1.6" stroke-linejoin="round"/>' +
-      '<circle cx="57.5" cy="55.4" r="1.1" fill="#C56F1F"/>' +
-      '<circle cx="62.5" cy="55.4" r="1.1" fill="#C56F1F"/>' +
-      '<g class="studio-eye"><circle cx="50" cy="46" r="3.3" fill="#17252B"/><circle cx="51" cy="44.8" r="1.1" fill="#FFFFFF"/></g>' +
-      '<g class="studio-eye"><circle cx="70" cy="46" r="3.3" fill="#17252B"/><circle cx="71" cy="44.8" r="1.1" fill="#FFFFFF"/></g>' +
-      '<ellipse cx="42" cy="57" rx="5" ry="3" fill="#F7B6A0" opacity="0.75"/>' +
-      '<ellipse cx="78" cy="57" rx="5" ry="3" fill="#F7B6A0" opacity="0.75"/>' +
-      // 딥 틸 마녀 모자 + 코랄 리본 + 작은 별
-      '<ellipse cx="60" cy="35" rx="33" ry="7" fill="#1B4D5C" stroke="#143D4A" stroke-width="2"/>' +
-      '<path d="M41 33 C48 24 58 15 68 5 C72 16 78 25 80 33 Z" fill="#1B4D5C" stroke="#143D4A" stroke-width="2" stroke-linejoin="round"/>' +
-      '<path d="M42 29 Q60 35 79 29 L80 33 Q60 39 40 33 Z" fill="#D86F45"/>' +
-      '<path d="M66 10 L67.6 14.4 L72 16 L67.6 17.6 L66 22 L64.4 17.6 L60 16 L64.4 14.4 Z" fill="#F6D77C"/>' +
-      '<circle cx="68.5" cy="5.5" r="2.8" fill="#F6D77C"/>'
+      '<circle cx="60" cy="48" r="21" fill="#FFFFFF" stroke="#C4D6D3" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="64" rx="13.5" ry="15" fill="#FFFFFF"/>' +
+      // 부드러운 날개 (한쪽 날개만 살짝 접은 모습)
+      '<path d="M38 72 Q26 80 34 92 Q42 98 54 90 Q46 86 44 78 Z" fill="#EDF4F2" stroke="#C4D6D3" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M82 74 Q92 82 86 92 Q80 97 70 91 Q78 86 80 79 Z" fill="#EDF4F2" stroke="#C4D6D3" stroke-width="2" stroke-linejoin="round"/>' +
+      // 머리 위 작은 깃털 두 가닥
+      '<path d="M54 29 Q56 22 60 28 Q63 21 67 28" fill="none" stroke="#C4D6D3" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+      // 주황 부리 (위·아래) · 콧구멍 · 살짝 핑크 볼 · 눈 깜박임
+      '<path d="M51 53 Q60 47 69 53 Q68 59 60 60.5 Q52 59 51 53 Z" fill="#F2A24B" stroke="#D9822B" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M54 59 Q60 62.5 66 59 Q63.5 65.5 60 65.5 Q56.5 65.5 54 59 Z" fill="#E8903A" stroke="#D9822B" stroke-width="1.2" stroke-linejoin="round"/>' +
+      '<circle cx="57.4" cy="53.6" r="1.1" fill="#C56F1F"/>' +
+      '<circle cx="62.6" cy="53.6" r="1.1" fill="#C56F1F"/>' +
+      '<g class="studio-eye"><circle cx="50" cy="44.5" r="3.4" fill="#17252B"/><circle cx="51" cy="43.3" r="1.15" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="70" cy="44.5" r="3.4" fill="#17252B"/><circle cx="71" cy="43.3" r="1.15" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="41" cy="55.5" rx="5.2" ry="3" fill="#F7B6A0" opacity="0.8"/>' +
+      '<ellipse cx="79" cy="55.5" rx="5.2" ry="3" fill="#F7B6A0" opacity="0.8"/>'
     ),
     quill: svgWrap(
       '<path d="M30 98 C36 66 58 40 94 24 C96 52 84 80 48 100 Z" fill="#F4FAF8" stroke="#1B4D5C" stroke-width="2.5" stroke-linejoin="round"/>' +
@@ -248,6 +241,8 @@
           x: clamp(num(a.x, 0.17), 0.07, 0.93),
           y: clamp(num(a.y, 0.40), 0.14, 0.84),
           hasVoice: !!a.hasVoice,
+          analysis: (a.analysis && typeof a.analysis === 'object' && typeof a.analysis.score === 'number') ? a.analysis : null,
+          analysisAt: num(a.analysisAt, 0),
           createdAt: num(a.createdAt, Date.now())
         };
       });
@@ -488,6 +483,480 @@
   }
 
   /* ---------------------------------------------------------------
+     4-b. 실제 Web Audio 음향 분석 (AI 통화 목소리 분석 리포트)
+          · analyzeAudioBlob(blob): 녹음 Blob을 decodeAudioData로 디코딩해 실측 분석
+          · analyzeSynth(species): 기본 합성 소리도 OfflineAudioContext로 렌더해 실측
+          · 항목: 평균 F0(자기상관) · RMS dB · SNR 추정 · 활성 프레임(말소리 밀도)
+                 · Spectral Centroid/ZCR 음색 밝기 · AI 통화 적합도(0~100) · 추천 스타일/구역
+     --------------------------------------------------------------- */
+  var ANALYSIS_PITCH = { minHz: 70, maxHz: 600 };
+  var CALL_STYLES = {
+    calm: { key: 'calm', name: '긴급·안심 상담형', desc: '낮고 차분한 목소리로 불안한 고객을 먼저 안심시키는 상담 스타일이에요. 누전·누수 같은 긴급 문의에 잘 맞아요.', zone: 'tea', industry: '누전·전기' },
+    kind: { key: 'kind', name: '예약·안내 친절형', desc: '균형 잡힌 목소리로 천천히 안내하고 예약을 정리하는 상담 스타일이에요. 매장·예약 문의에 잘 맞아요.', zone: 'cauldron', industry: '매장·예약' },
+    fast: { key: 'fast', name: '빠른 접수·배정형', desc: '밝고 또렷한 목소리로 증상과 주소를 빠르게 받아 접수하는 상담 스타일이에요. 인테리어·설비 문의에 잘 맞아요.', zone: 'broom', industry: '인테리어·설비' }
+  };
+
+  function percentile(arr, p) {
+    if (!arr || !arr.length) return 0;
+    var s = arr.slice().sort(function (a, b) { return a - b; });
+    var idx = (s.length - 1) * p;
+    var lo = Math.floor(idx), hi = Math.ceil(idx);
+    if (lo === hi) return s[lo];
+    return s[lo] + (s[hi] - s[lo]) * (idx - lo);
+  }
+
+  function fft(re, im) {
+    var n = re.length;
+    var i, j = 0;
+    for (i = 0; i < n; i++) {
+      if (i < j) {
+        var tr = re[i]; re[i] = re[j]; re[j] = tr;
+        var ti = im[i]; im[i] = im[j]; im[j] = ti;
+      }
+      var m = n >> 1;
+      while (m >= 1 && j >= m) { j -= m; m >>= 1; }
+      j += m;
+    }
+    for (var len = 2; len <= n; len <<= 1) {
+      var ang = -2 * Math.PI / len;
+      var wr = Math.cos(ang), wi = Math.sin(ang);
+      for (i = 0; i < n; i += len) {
+        var cr = 1, ci = 0;
+        var half = len >> 1;
+        for (var k = 0; k < half; k++) {
+          var ur = re[i + k], ui = im[i + k];
+          var xr = re[i + k + half], xi = im[i + k + half];
+          var vr = xr * cr - xi * ci;
+          var vi = xr * ci + xi * cr;
+          re[i + k] = ur + vr; im[i + k] = ui + vi;
+          re[i + k + half] = ur - vr; im[i + k + half] = ui - vi;
+          var ncr = cr * wr - ci * wi;
+          ci = cr * wi + ci * wr;
+          cr = ncr;
+        }
+      }
+    }
+  }
+
+  function spectralCentroid(mono, start, len, sr) {
+    if (len < 64) return 0;
+    var fftSize = 256;
+    while (fftSize < len && fftSize < 4096) fftSize <<= 1;
+    var re = new Float32Array(fftSize), im = new Float32Array(fftSize);
+    var useLen = Math.min(len, fftSize);
+    for (var i = 0; i < fftSize; i++) {
+      var v = i < useLen ? mono[start + i] : 0;
+      var w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / Math.max(1, useLen - 1));
+      re[i] = v * w;
+    }
+    fft(re, im);
+    var half = fftSize >> 1;
+    var minBin = Math.max(1, Math.floor(80 * fftSize / sr));
+    var maxBin = Math.min(half - 1, Math.floor(5000 * fftSize / sr));
+    var num = 0, den = 0;
+    for (var k = minBin; k <= maxBin; k++) {
+      var mag = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+      var f = k * sr / fftSize;
+      num += f * mag; den += mag;
+    }
+    return den > 1e-9 ? num / den : 0;
+  }
+
+  function zeroCrossRate(mono, start, len, sr) {
+    if (len < 2) return 0;
+    var crossings = 0;
+    var prev = mono[start];
+    for (var i = 1; i < len; i++) {
+      var v = mono[start + i];
+      if ((v >= 0 && prev < 0) || (v < 0 && prev >= 0)) crossings++;
+      prev = v;
+    }
+    return Math.round(crossings / Math.max(0.001, len / sr));
+  }
+
+  function estimatePitchFrame(frame, sr) {
+    var n = frame.length;
+    if (n < 64) return null;
+    var i, mean = 0;
+    for (i = 0; i < n; i++) mean += frame[i];
+    mean /= n;
+    var x = new Float32Array(n);
+    var energy = 0;
+    for (i = 0; i < n; i++) { x[i] = frame[i] - mean; energy += x[i] * x[i]; }
+    if (energy <= 1e-8) return null;
+    var minLag = Math.max(2, Math.floor(sr / ANALYSIS_PITCH.maxHz));
+    var maxLag = Math.min(n - 2, Math.floor(sr / ANALYSIS_PITCH.minHz));
+    if (maxLag <= minLag) return null;
+    var r = new Float32Array(maxLag + 2);
+    var lag, bestR = 0, bestLag = -1;
+    for (lag = minLag; lag <= maxLag; lag++) {
+      var num = 0, d1 = 0, d2 = 0;
+      var limit = n - lag;
+      for (i = 0; i < limit; i++) {
+        var a = x[i], b = x[i + lag];
+        num += a * b; d1 += a * a; d2 += b * b;
+      }
+      var val = num / (Math.sqrt(d1 * d2) + 1e-9);
+      r[lag] = val;
+      if (val > bestR) { bestR = val; bestLag = lag; }
+    }
+    if (bestLag < 0 || bestR < 0.38) return null;
+    // 첫 번째로 나타나는 뚜렷한 봉우리 = 기본 주기 (배음 주기로 잘못 잡는 것 방지)
+    var chosen = bestLag;
+    for (lag = minLag + 1; lag < maxLag; lag++) {
+      if (r[lag] >= r[lag - 1] && r[lag] >= r[lag + 1] && r[lag] >= bestR * 0.88) { chosen = lag; break; }
+    }
+    var y0 = r[chosen - 1], y1 = r[chosen], y2 = r[chosen + 1];
+    var denom = y0 - 2 * y1 + y2;
+    var shift = denom !== 0 ? 0.5 * (y0 - y2) / denom : 0;
+    shift = clamp(shift, -0.5, 0.5);
+    var lagExact = chosen + shift;
+    if (lagExact <= 0) return null;
+    return { hz: sr / lagExact, clarity: r[chosen] };
+  }
+
+  function analyzeAudioBuffer(buffer, opts) {
+    opts = opts || {};
+    var source = opts.source || 'recording';
+    var sr = buffer.sampleRate;
+    var chCount = Math.min(2, buffer.numberOfChannels || 1);
+    var ch0 = buffer.getChannelData(0);
+    var ch1 = chCount > 1 ? buffer.getChannelData(1) : null;
+    var len = buffer.length;
+    if (!len) return null;
+    var mono = new Float32Array(len);
+    var i, j;
+    var overallSq = 0;
+    var clipCount = 0;
+    for (i = 0; i < len; i++) {
+      var mv = ch1 ? (ch0[i] + ch1[i]) * 0.5 : ch0[i];
+      mono[i] = mv;
+      overallSq += mv * mv;
+      if (mv >= 0.999 || mv <= -0.999) clipCount++;
+    }
+    var overallRms = Math.sqrt(overallSq / len);
+    var rmsDb = Math.round(20 * Math.log10(Math.max(overallRms, 1e-7)) * 10) / 10;
+    var durationMs = Math.round(len / sr * 1000);
+
+    // 피치 분석용 다운샘플 (~12kHz, 박스 필터)
+    var decFactor = Math.max(1, Math.round(sr / 12000));
+    var dsr = sr / decFactor;
+    var dlen = Math.floor(len / decFactor);
+    var dec = new Float32Array(Math.max(1, dlen));
+    for (var d = 0; d < dlen; d++) {
+      var ss = 0, base = d * decFactor;
+      for (var kk = 0; kk < decFactor; kk++) ss += mono[base + kk];
+      dec[d] = ss / decFactor;
+    }
+
+    // 40ms 프레임 · 20ms 홉
+    var frameLen = Math.max(128, Math.round(sr * 0.04));
+    var hopLen = Math.max(64, Math.round(sr * 0.02));
+    var dFrameLen = Math.max(48, Math.round(dsr * 0.04));
+    var frames = [];
+    for (var start = 0; start < len; start += hopLen) {
+      var end = Math.min(len, start + frameLen);
+      var flen = end - start;
+      if (flen < Math.floor(frameLen * 0.5)) break;
+      var sq = 0, peak = 0;
+      for (j = start; j < end; j++) {
+        var vv = mono[j]; sq += vv * vv;
+        var av = vv < 0 ? -vv : vv; if (av > peak) peak = av;
+      }
+      var frms = Math.sqrt(sq / flen);
+      frames.push({ start: start, len: flen, rms: frms, db: 20 * Math.log10(Math.max(frms, 1e-7)), peak: peak });
+    }
+    if (!frames.length) return null;
+
+    var dbs = frames.map(function (f) { return f.db; });
+    var noiseDb = percentile(dbs, 0.15);
+    var loudestDb = Math.max.apply(null, dbs);
+    var activeThresh = Math.max(noiseDb + 9, loudestDb - 32, -60);
+    var active = frames.filter(function (f) { return f.db > activeThresh && f.db > -60; });
+    var noActive = active.length === 0;
+    if (noActive) active = frames.slice();
+
+    var activePower = 0;
+    for (i = 0; i < active.length; i++) activePower += Math.pow(10, active[i].db / 10);
+    var activeDb = Math.round(10 * Math.log10(Math.max(activePower / active.length, 1e-14)) * 10) / 10;
+    var peakVal = 0;
+    for (i = 0; i < frames.length; i++) if (frames[i].peak > peakVal) peakVal = frames[i].peak;
+    var peakDb = Math.round(20 * Math.log10(Math.max(peakVal, 1e-7)) * 10) / 10;
+    var snrRaw = activeDb - noiseDb;
+    if (noiseDb <= -85) snrRaw = Math.max(snrRaw, 50);
+    var snrDb = Math.round(clamp(snrRaw, 0, 60) * 10) / 10;
+    var densityPct = Math.round(active.length / frames.length * 100);
+
+    // 피치 · 스펙트럼 · ZCR (활성 프레임 기준)
+    var pitchList = [];
+    var centroidSum = 0, zcrSum = 0, weightSum = 0;
+    var pitchRatioBase = active.length;
+    for (i = 0; i < active.length; i++) {
+      var f = active[i];
+      var dStart = Math.round(f.start / decFactor);
+      var dEnd = Math.min(dlen, dStart + Math.round(f.len / decFactor));
+      if (dEnd - dStart >= 48) {
+        var dframe = dec.subarray(dStart, dEnd);
+        var est = estimatePitchFrame(dframe, dsr);
+        if (est && est.hz >= ANALYSIS_PITCH.minHz && est.hz <= ANALYSIS_PITCH.maxHz) {
+          pitchList.push({ hz: est.hz, clarity: est.clarity, w: f.rms });
+        }
+      }
+      var cent = spectralCentroid(mono, f.start, f.len, sr);
+      var zc = zeroCrossRate(mono, f.start, f.len, sr);
+      var wgt = Math.max(1e-9, f.rms * f.rms);
+      if (cent > 0) { centroidSum += cent * wgt; }
+      zcrSum += zc * wgt;
+      weightSum += wgt;
+    }
+    var centroidHz = weightSum > 0 ? Math.round(centroidSum / weightSum) : 0;
+    var zcr = weightSum > 0 ? Math.round(zcrSum / weightSum) : 0;
+
+    var f0Hz = null, stability = 0, pitchRatio = 0;
+    if (pitchList.length) {
+      pitchRatio = pitchList.length / pitchRatioBase;
+      var hzs = pitchList.map(function (p) { return p.hz; }).sort(function (a, b) { return a - b; });
+      var median = hzs[Math.floor(hzs.length / 2)];
+      var inSum = 0, inSq = 0, inCount = 0;
+      for (i = 0; i < hzs.length; i++) {
+        if (hzs[i] >= median * 0.72 && hzs[i] <= median * 1.38) { inSum += hzs[i]; inSq += hzs[i] * hzs[i]; inCount++; }
+      }
+      if (inCount > 0) {
+        var meanHz = inSum / inCount;
+        var varHz = Math.max(0, inSq / inCount - meanHz * meanHz);
+        var stdHz = Math.sqrt(varHz);
+        f0Hz = Math.round(meanHz * 10) / 10;
+        stability = clamp(1 - stdHz / Math.max(1, meanHz), 0, 1);
+      }
+    }
+
+    // 분류 라벨
+    var f0Label;
+    if (f0Hz == null) f0Label = '음높이 감지 어려움';
+    else if (f0Hz < 146) f0Label = '차분한 중저음(80~145Hz)';
+    else if (f0Hz <= 205) f0Label = '균형 잡힌 중음(146~205Hz)';
+    else f0Label = '밝고 또렷한 고음(206Hz+)';
+
+    var tooQuiet = activeDb < -34 || peakDb < -26;
+    var clipping = activeDb > -2 || (peakDb > -0.3 && clipCount / Math.max(1, len) > 0.02);
+    var volLabel = clipping ? '너무 큼(클리핑 주의)' : (tooQuiet ? '너무 작음' : '적정 음량');
+    var snrLabel = snrDb >= 25 ? '깨끗함' : (snrDb >= 15 ? '보통' : '주변 잡음 주의');
+    var envLabel;
+    if (tooQuiet) envLabel = '너무 작음 · 조용한 곳에서 2.5초 다시 녹음 권장';
+    else if (clipping) envLabel = '소리가 큼 · 마이크와 조금 떨어져 다시 녹음 권장';
+    else if (snrDb >= 25) envLabel = '조용한 환경 (AI 통화 적합)';
+    else if (snrDb >= 15) envLabel = '보통 환경 (AI 통화 가능)';
+    else envLabel = '주변 잡음 주의 · 조용한 곳에서 2.5초 다시 녹음 권장';
+
+    var densityLabel = densityPct < 30 ? '말소리가 드물어요' : (densityPct <= 85 ? '말소리 구간이 적당해요' : '쉬지 않고 이어서 말했어요');
+    var brightness = clamp((Math.log2(Math.max(300, Math.min(5000, centroidHz || 900))) - Math.log2(500)) / (Math.log2(3000) - Math.log2(500)), 0, 1);
+    var timbreLabel = brightness < 0.4 ? '따뜻함 쪽 음색' : (brightness < 0.62 ? '균형 잡힌 음색' : '또렷함 쪽 음색');
+
+    // AI 통화 적합도 (0~100, 항목별 가중 합산)
+    var clarityPts = clamp(snrDb / 30, 0, 1) * 30;
+    var volPts;
+    if (activeDb >= -34 && activeDb <= -6) volPts = 20;
+    else if (activeDb < -34) volPts = clamp(20 - (-34 - activeDb) * 1.2, 0, 20);
+    else volPts = clamp(20 - (activeDb + 6) * 2.5, 0, 20);
+    if (clipping) volPts = Math.min(volPts, 8);
+    var pitchPts = clamp(pitchRatio, 0, 1) * 15 + clamp(stability, 0, 1) * 5;
+    var densityPts;
+    if (densityPct >= 30 && densityPct <= 85) densityPts = 15;
+    else if (densityPct < 30) densityPts = clamp(15 - (30 - densityPct) * 0.45, 0, 15);
+    else densityPts = clamp(15 - (densityPct - 85) * 0.6, 0, 15);
+    var timbrePts = clamp(15 - Math.abs(brightness - 0.5) * 10, 5, 15);
+    var rawScore = clarityPts + volPts + pitchPts + densityPts + timbrePts;
+    var score = clamp(Math.round(rawScore), 0, 100);
+
+    var breakdown = [
+      { label: '선명도(SNR)', pts: Math.round(clarityPts * 10) / 10, max: 30 },
+      { label: '음량 적정', pts: Math.round(volPts * 10) / 10, max: 20 },
+      { label: '음높이 안정', pts: Math.round(pitchPts * 10) / 10, max: 20 },
+      { label: '말소리 밀도', pts: Math.round(densityPts * 10) / 10, max: 15 },
+      { label: '음색 균형', pts: Math.round(timbrePts * 10) / 10, max: 15 }
+    ];
+
+    // 추천 AI 상담 스타일 · 작업대 구역
+    var styleKey;
+    if (f0Hz != null) {
+      if (f0Hz < 146) styleKey = 'calm';
+      else if (f0Hz >= 206 || brightness >= 0.62) styleKey = 'fast';
+      else styleKey = 'kind';
+    } else {
+      styleKey = brightness >= 0.55 ? 'fast' : (brightness >= 0.38 ? 'kind' : 'calm');
+    }
+    var st = CALL_STYLES[styleKey];
+    var z = ZONES[st.zone];
+    var style = { key: st.key, name: st.name, desc: st.desc, zone: st.zone, zoneName: z.name, zoneHint: z.hint, industry: st.industry };
+
+    var warnings = [];
+    if (durationMs < 500) warnings.push('녹음이 0.5초보다 짧아 정확도가 낮아요. 조용한 곳에서 2.5초 다시 녹음 권장');
+    if (tooQuiet) warnings.push('음량이 너무 작아요. 조용한 곳에서 2.5초 다시 녹음 권장');
+    else if (snrDb < 15) warnings.push('주변 잡음이 섞여 있어요. 조용한 곳에서 2.5초 다시 녹음 권장');
+    if (clipping) warnings.push('소리가 너무 커서 일부가 찌그러졌어요. 마이크와 조금 떨어져 다시 녹음해 주세요.');
+    if (f0Hz == null) warnings.push('음높이를 감지하기 어려워요. 목소리로 또렷하게 다시 녹음해 주세요.');
+
+    return {
+      ok: true,
+      source: source,
+      species: opts.species || null,
+      measuredAt: Date.now(),
+      durationMs: durationMs,
+      sampleRate: sr,
+      frames: frames.length,
+      activeFrames: active.length,
+      f0: { hz: f0Hz, label: f0Label, stable: Math.round(stability * 100) / 100, ratio: Math.round(pitchRatio * 100) / 100 },
+      volume: { rmsDb: rmsDb, activeDb: activeDb, peakDb: peakDb, snrDb: snrDb, label: volLabel, snrLabel: snrLabel, envLabel: envLabel, noiseDb: Math.round(noiseDb * 10) / 10 },
+      density: { pct: densityPct, label: densityLabel },
+      timbre: { centroidHz: centroidHz, zcr: zcr, brightness: Math.round(brightness * 100) / 100, label: timbreLabel },
+      score: score,
+      breakdown: breakdown,
+      style: style,
+      warnings: warnings,
+      advisory: warnings.length ? warnings[0] : null
+    };
+  }
+
+  function decodeAnyBlob(blob) {
+    if (!blob) return Promise.resolve(null);
+    return readBlobArrayBuffer(blob).then(function (ab) {
+      return new Promise(function (resolve) {
+        var dctx = null;
+        try {
+          var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+          dctx = OAC ? new OAC(1, 1, 44100) : ensureAudio();
+        } catch (e) { dctx = null; }
+        if (!dctx) { resolve(null); return; }
+        var done = false;
+        function finish(buf) { if (done) return; done = true; resolve(buf || null); }
+        try {
+          var p = dctx.decodeAudioData(ab, finish, function () { finish(null); });
+          if (p && typeof p.then === 'function') p.then(finish, function () { finish(null); });
+        } catch (e) { finish(null); }
+      });
+    }).catch(function () { return null; });
+  }
+
+  function analyzeAudioBlob(blob, opts) {
+    return decodeAnyBlob(blob).then(function (buf) {
+      if (!buf) return null;
+      try { return analyzeAudioBuffer(buf, { source: (opts && opts.source) || 'recording' }); }
+      catch (e) { return null; }
+    });
+  }
+
+  function fallbackSynthBuffer(spec, sr) {
+    var total = (spec.dur + spec.gap) * spec.count + 0.14;
+    var n = Math.ceil(sr * total);
+    var data = new Float32Array(n);
+    var t = 0.02, lp = 0;
+    var lpCoef = clamp((spec.lp || 1800) / sr * 6.283, 0.02, 1);
+    for (var i = 0; i < spec.count; i++) {
+      var dur = spec.dur;
+      var s0 = Math.floor(t * sr), s1 = Math.min(n, Math.floor((t + dur) * sr));
+      var phase = 0;
+      for (var s = s0; s < s1; s++) {
+        var pr = (s - s0) / Math.max(1, s1 - s0);
+        var f = spec.f0 * Math.pow(spec.f1 / spec.f0, pr);
+        var vib = spec.vibrato ? Math.sin(2 * Math.PI * spec.vibrato * (s / sr)) * (spec.vibDepth || 0) : 0;
+        phase += (f + vib) / sr;
+        var saw = (phase % 1) * 2 - 1;
+        var tri = Math.abs(((phase + 0.25) % 1) * 4 - 2) - 1;
+        var sine = Math.sin(2 * Math.PI * phase);
+        var w = spec.wave === 'sine' ? sine : (spec.wave === 'triangle' ? tri : saw);
+        lp += lpCoef * (w - lp);
+        var env = Math.min(1, pr / 0.12) * Math.pow(Math.max(0, 1 - pr), 0.5);
+        data[s] = lp * env * (spec.vol || 0.2);
+      }
+      t += spec.dur + spec.gap;
+    }
+    return { sampleRate: sr, length: n, numberOfChannels: 1, duration: n / sr, getChannelData: function () { return data; } };
+  }
+
+  function renderSynthBuffer(speciesKey) {
+    var spec = (SPECIES[speciesKey] || SPECIES.goose).call;
+    var sr = 44100;
+    var total = (spec.dur + spec.gap) * spec.count + 0.14;
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC) return Promise.resolve(fallbackSynthBuffer(spec, sr));
+    try {
+      var ctx = new OAC(1, Math.ceil(sr * total), sr);
+      var t = 0.02;
+      for (var i = 0; i < spec.count; i++) {
+        var dur = spec.dur;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        var filter = ctx.createBiquadFilter();
+        osc.type = spec.wave;
+        osc.frequency.setValueAtTime(Math.max(40, spec.f0), t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, spec.f1), t + dur * 0.92);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(spec.lp || 1800, t);
+        filter.Q.value = 0.7;
+        var amp = Math.max(0.02, spec.vol || 0.2);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(amp, t + Math.min(0.035, dur * 0.3));
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.98);
+        osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.03);
+        if (spec.vibrato) {
+          var lfo = ctx.createOscillator();
+          var lg = ctx.createGain();
+          lfo.frequency.value = spec.vibrato;
+          lg.gain.value = spec.vibDepth || 12;
+          lfo.connect(lg); lg.connect(osc.frequency);
+          lfo.start(t); lfo.stop(t + dur + 0.03);
+        }
+        t += spec.dur + spec.gap;
+      }
+      var p = ctx.startRendering();
+      if (p && typeof p.then === 'function') {
+        return p.then(function (buf) { return buf || fallbackSynthBuffer(spec, sr); }).catch(function () { return fallbackSynthBuffer(spec, sr); });
+      }
+    } catch (e) {}
+    return Promise.resolve(fallbackSynthBuffer(spec, sr));
+  }
+
+  function analyzeSynth(speciesKey) {
+    return renderSynthBuffer(speciesKey).then(function (buf) {
+      if (!buf) return null;
+      try { return analyzeAudioBuffer(buf, { source: 'synth', species: speciesKey }); }
+      catch (e) { return null; }
+    });
+  }
+
+  function encodeWav(buffer) {
+    var numCh = Math.min(2, buffer.numberOfChannels || 1);
+    var sr = buffer.sampleRate;
+    var len = buffer.length;
+    var blockAlign = numCh * 2;
+    var dataSize = len * blockAlign;
+    var ab = new ArrayBuffer(44 + dataSize);
+    var view = new DataView(ab);
+    function writeStr(off, s) { for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
+    writeStr(0, 'RIFF'); view.setUint32(4, 36 + dataSize, true); writeStr(8, 'WAVE'); writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, numCh, true);
+    view.setUint32(24, sr, true); view.setUint32(28, sr * blockAlign, true); view.setUint16(32, blockAlign, true); view.setUint16(34, 16, true);
+    writeStr(36, 'data'); view.setUint32(40, dataSize, true);
+    var chans = [];
+    for (var c = 0; c < numCh; c++) chans.push(buffer.getChannelData(c));
+    var off = 44;
+    for (var i = 0; i < len; i++) {
+      for (var c2 = 0; c2 < numCh; c2++) {
+        var s = clamp(chans[c2][i], -1, 1);
+        view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        off += 2;
+      }
+    }
+    return new Blob([view], { type: 'audio/wav' });
+  }
+
+  // QA·확장을 위해 분석 모듈을 작게 공개해요.
+  try {
+    window.ieumseonAudioAnalysis = { analyzeAudioBlob: analyzeAudioBlob, analyzeAudioBuffer: analyzeAudioBuffer, analyzeSynth: analyzeSynth, encodeWav: encodeWav };
+  } catch (e) {}
+
+  /* ---------------------------------------------------------------
      5. 소리 공방 렌더링 · 드래그 · 클릭 재생
      --------------------------------------------------------------- */
   function findFriend(id) {
@@ -580,6 +1049,213 @@
   function selectFriend(id) {
     selectedId = id;
     updateChrome();
+    renderAnalysis();
+  }
+
+  /* ---------------------------------------------------------------
+     5-a. AI 통화용 분석 리포트 카드 · WAV 저장 · AI 통화 등록 신청 동선
+     --------------------------------------------------------------- */
+  var analysisPending = {};
+  function setText(sel, text) { var el = $(sel); if (el) el.textContent = text; }
+
+  function currentAnalysisFriend() {
+    var a = findFriend(selectedId);
+    if (a) return a;
+    return state.friends.length ? state.friends[0] : null;
+  }
+
+  function ensureAnalysis(a) {
+    if (!a) return Promise.resolve(null);
+    if (a.analysis) return Promise.resolve(a.analysis);
+    if (analysisPending[a.id]) return analysisPending[a.id];
+    var ready;
+    if (a.hasVoice && !voiceBlobs[a.id]) {
+      ready = idb.get(a.id).then(function (blob) {
+        if (blob && typeof Blob !== 'undefined' && blob instanceof Blob) { voiceBlobs[a.id] = blob; return true; }
+        a.hasVoice = false; saveState(); updateChrome(); return false;
+      }).catch(function () { return !!voiceBlobs[a.id]; });
+    } else {
+      ready = Promise.resolve(!!voiceBlobs[a.id]);
+    }
+    analysisPending[a.id] = ready.then(function (hasBlob) {
+      if (hasBlob && voiceBlobs[a.id]) return analyzeAudioBlob(voiceBlobs[a.id], { source: 'recording' });
+      return analyzeSynth(a.species);
+    }).then(function (rep) {
+      delete analysisPending[a.id];
+      if (rep) {
+        a.analysis = rep;
+        a.analysisAt = rep.measuredAt;
+        saveState();
+        var cur = currentAnalysisFriend();
+        if (cur && cur.id === a.id) renderAnalysis();
+      }
+      return rep;
+    }).catch(function () { delete analysisPending[a.id]; return null; });
+    return analysisPending[a.id];
+  }
+
+  function renderAnalysis() {
+    var card = $('#analysis-card');
+    if (!card) return;
+    var a = currentAnalysisFriend();
+    var wavBtn = $('#analysis-wav-btn');
+    var applyBtn = $('#analysis-apply-btn');
+    var warn = $('#analysis-warn');
+    var gauge = $('#analysis-gauge');
+    var fill = $('#analysis-gauge-fill');
+    if (!a) {
+      card.dataset.state = 'idle';
+      setText('#analysis-subject', '아직 분석한 목소리가 없어요');
+      setText('#analysis-score', '--');
+      setText('#analysis-f0', '--'); setText('#analysis-f0-label', '녹음하거나 입장하면 측정돼요');
+      setText('#analysis-rms', '--'); setText('#analysis-vol-label', '--');
+      setText('#analysis-density', '--'); setText('#analysis-density-label', '--');
+      setText('#analysis-timbre', '--'); setText('#analysis-timbre-label', '따뜻함 ↔ 또렷함');
+      setText('#analysis-style', '--');
+      setText('#analysis-style-desc', '분석이 끝나면 내 목소리에 맞는 상담 스타일을 추천해요.');
+      setText('#analysis-zone', '추천 작업대 구역 · --');
+      setText('#analysis-breakdown', '아직 분석 전이에요.');
+      if (warn) { warn.hidden = true; warn.textContent = ''; }
+      if (gauge) gauge.setAttribute('aria-valuenow', '0');
+      if (fill) fill.style.width = '0%';
+      if (wavBtn) wavBtn.disabled = true;
+      if (applyBtn) applyBtn.disabled = true;
+      return;
+    }
+    var sp = SPECIES[a.species] || SPECIES.goose;
+    var subject = a.name + ' · ' + (a.hasVoice ? '내 녹음 목소리 (실측)' : '기본 ' + sp.ko + ' 소리 (합성 실측)');
+    var rep = a.analysis;
+    if (!rep) {
+      card.dataset.state = 'loading';
+      setText('#analysis-subject', subject);
+      setText('#analysis-score', '··');
+      setText('#analysis-f0', '분석 중...'); setText('#analysis-f0-label', '잠시만 기다려 주세요');
+      setText('#analysis-rms', '분석 중...'); setText('#analysis-vol-label', '');
+      setText('#analysis-density', '분석 중...'); setText('#analysis-density-label', '');
+      setText('#analysis-timbre', '분석 중...'); setText('#analysis-timbre-label', '');
+      setText('#analysis-style', '분석 중...');
+      setText('#analysis-style-desc', '목소리 샘플에서 주파수·음량·선명도를 계산하고 있어요.');
+      setText('#analysis-zone', '추천 작업대 구역 · --');
+      setText('#analysis-breakdown', '아직 분석 전이에요.');
+      if (warn) { warn.hidden = true; warn.textContent = ''; }
+      if (gauge) gauge.setAttribute('aria-valuenow', '0');
+      if (fill) fill.style.width = '0%';
+      if (wavBtn) wavBtn.disabled = false;
+      if (applyBtn) applyBtn.disabled = true;
+      ensureAnalysis(a);
+      return;
+    }
+    card.dataset.state = 'ready';
+    setText('#analysis-subject', subject);
+    setText('#analysis-score', String(rep.score));
+    if (gauge) gauge.setAttribute('aria-valuenow', String(rep.score));
+    if (fill) fill.style.width = clamp(rep.score, 0, 100) + '%';
+    if (warn) {
+      if (rep.advisory) { warn.textContent = '※ ' + rep.advisory; warn.hidden = false; }
+      else { warn.hidden = true; warn.textContent = ''; }
+    }
+    setText('#analysis-f0', rep.f0.hz != null ? rep.f0.hz + ' Hz' : '감지 안 됨');
+    setText('#analysis-f0-label', rep.f0.label + (rep.f0.stable ? ' · 안정도 ' + Math.round(rep.f0.stable * 100) + '%' : ''));
+    setText('#analysis-rms', rep.volume.rmsDb + ' dB');
+    setText('#analysis-vol-label', 'SNR ' + rep.volume.snrDb + ' dB (' + rep.volume.snrLabel + ') · ' + rep.volume.label + ' · ' + rep.volume.envLabel);
+    setText('#analysis-density', rep.density.pct + '%');
+    setText('#analysis-density-label', rep.density.label);
+    setText('#analysis-timbre', rep.timbre.centroidHz + ' Hz');
+    setText('#analysis-timbre-label', rep.timbre.label + ' · 밝기 ' + Number(rep.timbre.brightness).toFixed(2) + ' · ZCR ' + rep.timbre.zcr + '/s');
+    setText('#analysis-style', rep.style.name);
+    setText('#analysis-style-desc', rep.style.desc);
+    setText('#analysis-zone', '추천 작업대 구역 · ' + rep.style.zoneName + ' (' + rep.style.zoneHint + ')');
+    setText('#analysis-breakdown', '이번 측정: ' + rep.breakdown.map(function (b) { return b.label + ' ' + b.pts + '/' + b.max; }).join(' · ') + ' = ' + rep.score + '점');
+    if (wavBtn) wavBtn.disabled = false;
+    if (applyBtn) applyBtn.disabled = false;
+  }
+
+  function buildAnalysisSummary(a, rep) {
+    var sp = SPECIES[a.species] || SPECIES.goose;
+    var lines = [];
+    lines.push('[AI 통화 목소리 분석 요약 · 브라우저 실측]');
+    lines.push('대상: ' + a.name + ' (' + sp.ko + ', ' + (a.hasVoice ? '내 녹음' : '기본 합성 소리 실측') + ')');
+    lines.push('평균 기본 주파수(F0): ' + (rep.f0.hz != null ? rep.f0.hz + 'Hz · ' + rep.f0.label : rep.f0.label));
+    lines.push('음량·선명도: RMS ' + rep.volume.rmsDb + 'dB (활성 ' + rep.volume.activeDb + 'dB) · SNR ' + rep.volume.snrDb + 'dB · ' + rep.volume.envLabel);
+    lines.push('말소리 밀도: ' + rep.density.pct + '% (' + rep.density.label + ') · 음색 밝기: ' + rep.timbre.label + ' (Spectral Centroid ' + rep.timbre.centroidHz + 'Hz · ZCR ' + rep.timbre.zcr + '/s)');
+    lines.push('AI 통화 적합도: ' + rep.score + '/100 (' + rep.breakdown.map(function (b) { return b.label + ' ' + b.pts + '/' + b.max; }).join(' · ') + ')');
+    lines.push('추천 AI 상담 스타일: ' + rep.style.name + ' · 추천 작업대 구역: ' + rep.style.zoneName + ' (' + rep.style.zoneHint + ')');
+    if (rep.advisory) lines.push('녹음 안내: ' + rep.advisory);
+    return lines.join('\n');
+  }
+
+  function downloadVoiceWav() {
+    var a = currentAnalysisFriend();
+    if (!a) return;
+    var btn = $('#analysis-wav-btn');
+    if (btn) btn.disabled = true;
+    var hasBlob = !!voiceBlobs[a.id];
+    var getBuf = hasBlob ? decodeBlob(a.id) : renderSynthBuffer(a.species);
+    Promise.resolve(getBuf).then(function (buf) {
+      if (btn) btn.disabled = false;
+      if (!buf) { showToast('저장할 소리를 준비하지 못했어요. 다시 녹음해 주세요.'); return; }
+      var wav = encodeWav(buf);
+      var safe = String(a.name || 'voice').replace(/[\\/:*?"<>|\s]+/g, '-');
+      var link = document.createElement('a');
+      var url = URL.createObjectURL(wav);
+      link.href = url;
+      link.download = 'ieumseon-' + safe + '.wav';
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      try {
+        link.click();
+        document.dispatchEvent(new CustomEvent('studio:wav', { detail: { id: a.id, name: a.name, bytes: wav.size } }));
+        showToast(hasBlob ? '내 녹음을 WAV 파일로 저장했어요.' : '기본 ' + (SPECIES[a.species] || SPECIES.goose).ko + ' 소리를 WAV 파일로 저장했어요.');
+      } catch (e) { showToast('WAV 저장을 시작하지 못했어요. 다시 눌러 주세요.'); }
+      setTimeout(function () {
+        try { URL.revokeObjectURL(url); } catch (e) {}
+        if (link.parentNode) link.parentNode.removeChild(link);
+      }, 1500);
+    }).catch(function () {
+      if (btn) btn.disabled = false;
+      showToast('저장할 소리를 준비하지 못했어요. 다시 눌러 주세요.');
+    });
+  }
+
+  function applyWithVoice() {
+    var a = currentAnalysisFriend();
+    if (!a) return;
+    function go(rep) {
+      if (!rep) { showToast('분석 결과를 준비하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); return; }
+      var ta = $('#f-voice-report');
+      var row = $('#f-voice-report-row');
+      if (ta) ta.value = buildAnalysisSummary(a, rep);
+      if (row) row.hidden = false;
+      var ind = $('#f-industry');
+      if (ind && rep.style && rep.style.industry) {
+        ind.value = rep.style.industry;
+        ind.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      var note = $('#f-note');
+      if (note) {
+        var auto = '「' + a.name + '」 목소리 분석 결과(적합도 ' + rep.score + '점 · 추천 ' + rep.style.name + ')로 AI 통화 등록을 신청하고 싶어요.';
+        if (!note.value.trim() || note.dataset.autofilled === '1') { note.value = auto; note.dataset.autofilled = '1'; }
+      }
+      var form = $('#apply-form');
+      var done = $('#apply-done');
+      if (form && form.hidden) { form.hidden = false; if (done) done.hidden = true; }
+      var err = $('#form-error'); if (err) err.hidden = true;
+      var consentRow = $('#f-consent-row');
+      var consent = $('#f-consent');
+      if (consentRow) {
+        consentRow.classList.remove('is-highlight');
+        void consentRow.offsetWidth;
+        if (!consent || !consent.checked) consentRow.classList.add('is-highlight');
+      }
+      var applySec = $('#apply');
+      if (applySec && applySec.scrollIntoView) {
+        try { applySec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { applySec.scrollIntoView(); }
+      }
+      if (consent) setTimeout(function () { try { consent.focus({ preventScroll: true }); } catch (e) {} }, 650);
+      showToast('분석 요약을 사전 신청 폼에 채웠어요. 동의 체크 후 신청해 주세요.');
+    }
+    if (a.analysis) go(a.analysis);
+    else ensureAnalysis(a).then(go);
   }
 
   function spawnFoot(x, y) {
@@ -891,7 +1567,7 @@
     if (!el) return;
     el.classList.remove('is-on', 'is-off');
     if (!state.friends.length) {
-      el.textContent = '우편 거위의 주문 확인을 마치면 소리 공방이 열려요.';
+      el.textContent = '거위의 목소리 확인을 마치면 소리 공방이 열려요.';
     } else if (state.muted) {
       el.classList.add('is-off');
       el.textContent = '소리를 꺼 두었어요. 오른쪽 위 소리 켜기를 누르면 다시 울려요.';
@@ -957,16 +1633,18 @@
       } else if (n) {
         selLabel.textContent = '친구를 누르면 이름과 소리 구역이 여기에 보여요. 잡아서 다른 구역으로 옮길 수도 있어요.';
       } else {
-        selLabel.textContent = '우편 거위의 주문 확인을 마치면 소리 공방이 열려요.';
+        selLabel.textContent = '거위의 목소리 확인을 마치면 소리 공방이 열려요.';
       }
     }
 
     var rere = $('#studio-rerecord-btn');
     var del = $('#studio-delete-btn');
     var reset = $('#studio-reset-btn');
+    var choirBtn = $('#studio-choir-btn');
     if (rere) rere.disabled = !sel;
     if (del) del.disabled = !sel;
     if (reset) reset.disabled = n === 0;
+    if (choirBtn) choirBtn.disabled = n === 0;
 
     updateAutoStatus();
   }
@@ -1015,8 +1693,10 @@
     idb.del(a.id).catch(function () {});
     state.friends = state.friends.filter(function (x) { return x.id !== a.id; });
     selectedId = null;
+    delete analysisPending[a.id];
     saveState();
     renderFriends();
+    renderAnalysis();
     showToast(a.name + '를 소리 공방에서 치웠어요.');
   }
 
@@ -1028,10 +1708,12 @@
     auto.remaining = AUTO_SEC;
     voiceBlobs = {};
     buffers = {};
+    analysisPending = {};
     idb.clear().catch(function () {});
     saveState();
     renderFriends();
-    showToast('소리 공방을 새로 정돈했어요. 우편 거위 주문 확인부터 다시 시작해요.');
+    renderAnalysis();
+    showToast('소리 공방을 새로 정돈했어요. 거위의 목소리 확인부터 다시 시작해요.');
   }
 
   function armConfirm(btn, confirmText, action) {
@@ -1061,7 +1743,7 @@
   }
 
   /* ---------------------------------------------------------------
-     8. 우편 거위 주문 확인 모달 · 녹음
+     8. 거위 목소리 확인 모달 · 2.5초 녹음 · 즉시 음향 분석
      --------------------------------------------------------------- */
   var verify = { open: false, mode: 'new', species: 'goose', friendId: null, opener: null };
   var speciesOpener = null;
@@ -1079,7 +1761,9 @@
     meterSource: null,
     data: null,
     url: null,
-    preview: null
+    preview: null,
+    analysis: null,
+    token: 0
   };
 
   function showError(msg) {
@@ -1093,6 +1777,24 @@
     if (!el) return;
     el.hidden = true;
     el.textContent = '';
+  }
+
+  function renderVerifyAnalysis(rep) {
+    var box = $('#verify-analysis');
+    var line = $('#verify-analysis-line');
+    if (!box || !line || !rep) return;
+    var parts = [];
+    parts.push(rep.f0.hz != null ? '평균 F0 ' + rep.f0.hz + 'Hz (' + rep.f0.label.replace(/\(.*\)/, '') + ')' : rep.f0.label);
+    parts.push('RMS ' + rep.volume.rmsDb + 'dB (' + rep.volume.label + ')');
+    parts.push('SNR ' + rep.volume.snrDb + 'dB (' + rep.volume.snrLabel + ')');
+    parts.push('밀도 ' + rep.density.pct + '%');
+    parts.push('적합도 ' + rep.score + '점');
+    parts.push('추천 ' + rep.style.name + ' · ' + rep.style.zoneName);
+    line.textContent = parts.join(' · ') + (rep.advisory ? ' ※ ' + rep.advisory : '');
+    box.hidden = false;
+    try {
+      document.dispatchEvent(new CustomEvent('studio:analysis', { detail: { source: rep.source, score: rep.score, f0: rep.f0.hz, rmsDb: rep.volume.rmsDb, style: rep.style.name } }));
+    } catch (e) {}
   }
 
   function setMeter(level) {
@@ -1116,11 +1818,15 @@
     if (rec.preview) { try { rec.preview.pause(); } catch (e) {} rec.preview = null; }
     if (rec.url) { try { URL.revokeObjectURL(rec.url); } catch (e) {} rec.url = null; }
     rec.data = null;
+    rec.analysis = null;
+    rec.token = (rec.token || 0) + 1;
     rec.state = 'idle';
     var pb = $('#verify-playback'); if (pb) pb.hidden = true;
+    var va = $('#verify-analysis'); if (va) va.hidden = true;
+    var val = $('#verify-analysis-line'); if (val) val.textContent = '';
     var enter = $('#verify-enter-btn'); if (enter) enter.disabled = true;
     var prev = $('#verify-preview-btn'); if (prev) prev.textContent = '미리듣기';
-    var timer = $('#verify-timer'); if (timer) timer.textContent = '00:00 / 00:15';
+    var timer = $('#verify-timer'); if (timer) timer.textContent = '0.0 / 2.5초';
     var rb = $('#verify-record');
     if (rb) { rb.dataset.recording = 'false'; rb.setAttribute('aria-label', '녹음 시작'); }
     setMeter(0);
@@ -1133,7 +1839,7 @@
     clearReady();
     rec.chunks = [];
     var st = $('#verify-rec-state');
-    if (st) st.textContent = '빨간 버튼을 누르면 최대 15초 동안 녹음해요.';
+    if (st) st.textContent = '빨간 버튼을 누르면 2.5초 동안 녹음해요.';
     hideError();
   }
 
@@ -1217,17 +1923,36 @@
         var pb = $('#verify-playback'); if (pb) pb.hidden = false;
         var enter = $('#verify-enter-btn'); if (enter) enter.disabled = false;
         var tt = $('#verify-timer');
-        if (tt) tt.textContent = fmtTime(Date.now() - rec.startedAt) + ' / 00:15';
-        if (st) st.textContent = '녹음 완료! 미리듣기로 들어 보고, 괜찮으면 입장하기를 눌러 주세요.';
+        if (tt) tt.textContent = fmtRecSec(Date.now() - rec.startedAt) + ' / 2.5초';
+        if (st) st.textContent = '녹음 완료! 목소리를 분석하고 있어요...';
         if (rb) { rb.dataset.recording = 'false'; rb.setAttribute('aria-label', '다시 녹음'); }
         setMeter(0);
+
+        // 녹음이 끝나자마자 실제 음향 분석 실행 (2.5초 자동 정지 · 수동 정지 모두)
+        rec.analysis = null;
+        var tok = rec.token;
+        var va = $('#verify-analysis');
+        var val = $('#verify-analysis-line');
+        if (va) va.hidden = false;
+        if (val) val.textContent = '녹음에서 주파수·음량·선명도를 분석하고 있어요...';
+        analyzeAudioBlob(blob, { source: 'recording' }).then(function (rep) {
+          if (tok !== rec.token || rec.state !== 'ready') return;
+          rec.analysis = rep;
+          if (rep) {
+            renderVerifyAnalysis(rep);
+            if (st) st.textContent = '녹음 완료! 분석 리포트가 준비됐어요. 괜찮으면 입장하기를 눌러 주세요.';
+          } else if (val) {
+            val.textContent = '이 녹음은 분석하지 못했어요. 다시 녹음해 주세요.';
+          }
+        });
       };
 
       rec.startedAt = Date.now();
+      rec.token = (rec.token || 0) + 1;
       rec.state = 'recording';
       var rb = $('#verify-record');
       if (rb) { rb.dataset.recording = 'true'; rb.setAttribute('aria-label', '녹음 멈추기'); }
-      if (stEl) stEl.textContent = '듣고 있어요... 마법의 한마디를 내 주세요!';
+      if (stEl) stEl.textContent = '듣고 있어요... 2.5초 동안 목소리를 들려주세요!';
 
       try {
         var mctx = ensureAudio();
@@ -1261,9 +1986,9 @@
         if (rec.state !== 'recording') return;
         var elapsed = Date.now() - rec.startedAt;
         var tt2 = $('#verify-timer');
-        if (tt2) tt2.textContent = fmtTime(elapsed) + ' / 00:15';
+        if (tt2) tt2.textContent = fmtRecSec(elapsed) + ' / 2.5초';
         if (elapsed >= MAX_REC_MS) stopRecording();
-      }, 100);
+      }, 50);
 
       try { recorder.start(); }
       catch (e) { failMic('녹음을 시작하지 못했어요. 아래 기본 소리 버튼으로 입장해 주세요.'); }
@@ -1288,6 +2013,8 @@
     setMeter(0);
     var rb = $('#verify-record');
     if (rb) rb.dataset.recording = 'false';
+    var ttStop = $('#verify-timer');
+    if (ttStop) ttStop.textContent = fmtRecSec(Date.now() - rec.startedAt) + ' / 2.5초';
     var st = $('#verify-rec-state');
     if (st) st.textContent = '녹음을 정리하고 있어요...';
     try { rec.recorder.stop(); } catch (e) {}
@@ -1298,7 +2025,7 @@
     if (rec.state === 'requesting' || rec.state === 'stopping') return;
     if (rec.state === 'ready') clearReady();
     var st = $('#verify-rec-state');
-    if (st) st.textContent = '빨간 버튼을 누르면 최대 15초 동안 녹음해요.';
+    if (st) st.textContent = '빨간 버튼을 누르면 2.5초 동안 녹음해요.';
     startRecording();
   }
 
@@ -1358,14 +2085,14 @@
       defBtn.textContent = '기본 ' + sp.ko + ' 소리로 바꾸기';
     } else if (verify.species === 'goose') {
       title.textContent = '본인 확인이 필요합니다! 마법의 한마디를 들려주세요.';
-      sub.textContent = '우편 거위가 목소리를 병에 담아 두고, 소리 공방에 놓아 둬요.';
+      sub.textContent = '거위가 목소리를 2.5초 동안 병에 담아 두고, 소리 공방에 놓아 둬요.';
       nameInput.value = sp.defaultName;
       nameInput.placeholder = '예: ' + sp.defaultName;
       enterBtn.textContent = '이 목소리로 소리 공방 입장하기';
       defBtn.textContent = '기본 거위 소리로 바로 입장하기';
     } else {
       title.textContent = sp.ko + '도 본인 확인이 필요해요! 마법의 한마디를 들려주세요.';
-      sub.textContent = sp.ko + '가 목소리를 병에 담아 두고, 소리 공방에 놓아 둬요.';
+      sub.textContent = sp.ko + '가 목소리를 2.5초 동안 병에 담아 두고, 소리 공방에 놓아 둬요.';
       nameInput.value = sp.defaultName;
       nameInput.placeholder = '예: ' + sp.defaultName;
       enterBtn.textContent = '이 목소리로 소리 공방 입장하기';
@@ -1413,11 +2140,15 @@
       friend.name = name;
       if (blob) {
         friend.hasVoice = true;
+        friend.analysis = rec.analysis || null;
+        friend.analysisAt = friend.analysis ? friend.analysis.measuredAt : 0;
         voiceBlobs[friend.id] = blob;
         buffers[friend.id] = null;
         idb.put(friend.id, blob).catch(function () {});
       } else {
         friend.hasVoice = false;
+        friend.analysis = null;
+        friend.analysisAt = 0;
         delete voiceBlobs[friend.id];
         delete buffers[friend.id];
         idb.del(friend.id).catch(function () {});
@@ -1431,6 +2162,8 @@
         x: slot.x,
         y: slot.y,
         hasVoice: !!blob,
+        analysis: blob ? (rec.analysis || null) : null,
+        analysisAt: (blob && rec.analysis) ? rec.analysis.measuredAt : 0,
         createdAt: Date.now()
       };
       state.friends.push(friend);
@@ -1445,6 +2178,7 @@
     selectedId = friend.id;
     renderFriends();
     closeVerify();
+    renderAnalysis();
     ensureAudio();
     armAuto();
     var mark = friend.hasVoice ? '🎙️ ' : (friend.species === 'goose' ? '🪿 ' : '✨ ');
@@ -1600,6 +2334,549 @@
   }
 
   /* ---------------------------------------------------------------
+     10-b. 합창단 만들기 (유튜브 쇼츠)
+        · 공방 친구들의 녹음/합성음을 OfflineAudioContext로 도-미-솔-도 화음·리듬으로 믹싱 (약 8초)
+        · 구역 효과: 햇살 찻상 원본 · 하늘 빗자루 1.2배속 · 별빛 가마솥 잔향 에코
+        · 합창 WAV 다운로드 · 9:16(720×1280) 캔버스 리듬 영상 MediaRecorder 다운로드
+        · 유튜브 쇼츠 제목·설명·해시태그 복사
+     --------------------------------------------------------------- */
+  var CHOIR_START = 0.2;
+  var CHOIR_STEP = 0.5;
+  var CHOIR_SEC = 8.0;
+  var CHOIR_ROLES = [0, 4, 7, 12, 16, 19]; // 도-미-솔-도-미-솔 (반음)
+  var CHOIR_ROLE_NAMES = ['도', '미', '솔', '높은 도', '높은 미', '높은 솔'];
+  var CHOIR_PATTERNS = [
+    [0, 2, 4, 6, 8, 10, 12, 14],
+    [0, 2, 4, 6, 8, 10, 12, 14],
+    [0, 2, 4, 6, 8, 10, 12, 14],
+    [0, 4, 8, 12],
+    [1, 5, 9, 13],
+    [3, 7, 11, 15]
+  ];
+  var CHOIR_DURS = [0.52, 0.52, 0.52, 1.0, 0.4, 0.4];
+  var choir = { cache: null, cacheSig: '', events: [], peaks: null, images: {}, playing: null, recording: false, opener: null };
+
+  function choirSignature() {
+    return state.friends.map(function (a) { return a.id + ':' + zoneOf(a.x) + ':' + (a.hasVoice ? '1' : '0') + ':' + (a.analysisAt || 0); }).join('|');
+  }
+
+  function choirAssignments() {
+    var friends = state.friends.slice(0, 12);
+    var roles = [];
+    if (!friends.length) return roles;
+    for (var r = 0; r < 6; r++) {
+      var f = friends[r % friends.length];
+      roles.push({ role: r, friend: f, semis: CHOIR_ROLES[r], zone: zoneOf(f.x), steps: CHOIR_PATTERNS[r], dur: CHOIR_DURS[r] });
+    }
+    return roles;
+  }
+
+  function choirBuildEvents() {
+    var events = [];
+    choirAssignments().forEach(function (r) {
+      r.steps.forEach(function (st) {
+        events.push({ t: CHOIR_START + st * CHOIR_STEP, role: r.role, friendId: r.friend.id, name: r.friend.name, species: r.friend.species, zone: r.zone, semis: r.semis, dur: r.dur });
+      });
+    });
+    events.sort(function (a, b) { return a.t - b.t; });
+    return events;
+  }
+
+  function getFriendAudioBuffer(a) {
+    if (voiceBlobs[a.id]) {
+      return decodeAnyBlob(voiceBlobs[a.id]).then(function (b) { return b || renderSynthBuffer(a.species); });
+    }
+    return renderSynthBuffer(a.species);
+  }
+
+  function buildChoirBuffer() {
+    var sig = choirSignature();
+    if (choir.cache && choir.cacheSig === sig) { choir.events = choirBuildEvents(); return Promise.resolve(choir.cache); }
+    var roles = choirAssignments();
+    if (!roles.length) return Promise.resolve(null);
+    var events = choirBuildEvents();
+    var uniq = [];
+    roles.forEach(function (r) { if (uniq.indexOf(r.friend) < 0) uniq.push(r.friend); });
+    return Promise.all(uniq.map(function (f) {
+      return getFriendAudioBuffer(f).then(function (b) { return { id: f.id, buf: b }; });
+    })).then(function (list) {
+      var bufs = {};
+      list.forEach(function (x) { bufs[x.id] = x.buf; });
+      var sr = 44100;
+      var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC) return null;
+      var ctx;
+      try { ctx = new OAC(1, Math.ceil(sr * CHOIR_SEC), sr); } catch (e) { return null; }
+      var master = ctx.createGain();
+      master.gain.setValueAtTime(0.8, 0);
+      master.gain.setValueAtTime(0.8, Math.max(0.1, CHOIR_SEC - 0.5));
+      master.gain.linearRampToValueAtTime(0.0001, CHOIR_SEC - 0.02);
+      if (ctx.createDynamicsCompressor) {
+        var comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.knee.value = 12;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.18;
+        master.connect(comp); comp.connect(ctx.destination);
+      } else {
+        master.connect(ctx.destination);
+      }
+      var zoneInputs = {};
+      function zoneInput(zone) {
+        if (zone !== 'cauldron') return master;
+        if (zoneInputs.cauldron) return zoneInputs.cauldron;
+        var input = ctx.createGain();
+        var dry = ctx.createGain(); dry.gain.value = 0.85;
+        var wet = ctx.createGain(); wet.gain.value = 0.42;
+        var delay = ctx.createDelay(1.0); delay.delayTime.value = 0.26;
+        var fb = ctx.createGain(); fb.gain.value = 0.32;
+        var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2100;
+        input.connect(dry); dry.connect(master);
+        input.connect(delay); delay.connect(lp); lp.connect(wet); wet.connect(master);
+        lp.connect(fb); fb.connect(delay);
+        zoneInputs.cauldron = input;
+        return input;
+      }
+      events.forEach(function (ev) {
+        var srcBuf = bufs[ev.friendId];
+        if (!srcBuf) return;
+        var zoneRate = ev.zone === 'broom' ? 1.2 : 1.0;
+        var rate = Math.pow(2, ev.semis / 12) * zoneRate;
+        var offset = 0.02;
+        var srcDur = ev.dur * rate;
+        if (offset + srcDur > srcBuf.duration) srcDur = Math.max(0.12, srcBuf.duration - offset);
+        var realDur = srcDur / rate;
+        var src = ctx.createBufferSource();
+        src.buffer = srcBuf;
+        src.playbackRate.value = rate;
+        var g = ctx.createGain();
+        var when = ev.t;
+        var atk = 0.025;
+        var rel = Math.min(0.1, realDur * 0.4);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(0.45, when + atk);
+        g.gain.setValueAtTime(0.45, when + Math.max(atk + 0.01, realDur - rel));
+        g.gain.exponentialRampToValueAtTime(0.0001, when + realDur);
+        src.connect(g); g.connect(zoneInput(ev.zone));
+        try { src.start(when, offset, srcDur); } catch (e) {}
+      });
+      return ctx.startRendering().then(function (rendered) {
+        choir.cache = rendered;
+        choir.cacheSig = sig;
+        choir.events = events;
+        choir.peaks = computePeaks(rendered, 48);
+        return rendered;
+      });
+    }).catch(function () { return null; });
+  }
+
+  function computePeaks(buffer, n) {
+    var data = buffer.getChannelData(0);
+    var len = data.length;
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var s = Math.floor(i * len / n), e = Math.min(len, Math.floor((i + 1) * len / n));
+      var peak = 0;
+      for (var j = s; j < e; j += 6) { var v = data[j] < 0 ? -data[j] : data[j]; if (v > peak) peak = v; }
+      out.push(Math.min(1, peak * 1.7));
+    }
+    return out;
+  }
+
+  function choirImage(species) {
+    if (choir.images[species]) return choir.images[species];
+    var img = new Image();
+    try { img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(friendSvg(species)); } catch (e) {}
+    choir.images[species] = img;
+    return img;
+  }
+
+  function drawChoirFrame(canvas, t) {
+    if (!canvas) return;
+    var g = canvas.getContext('2d');
+    if (!g) return;
+    var W = canvas.width, H = canvas.height;
+    var tc = clamp(t, 0, CHOIR_SEC);
+    g.clearRect(0, 0, W, H);
+    var bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#EEF5EE');
+    bg.addColorStop(0.5, '#F3F7F0');
+    bg.addColorStop(1, '#E1EEF0');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+    // 부드러운 원 장식
+    g.fillStyle = 'rgba(255, 240, 205, 0.8)'; g.beginPath(); g.arc(80, 130, 160, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(199, 226, 222, 0.42)'; g.beginPath(); g.arc(665, 330, 130, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(226, 220, 244, 0.5)'; g.beginPath(); g.arc(105, 1110, 170, 0, Math.PI * 2); g.fill();
+    // 반짝이 별
+    var stars = [[120, 300, 12], [610, 190, 9], [560, 480, 7], [90, 620, 8], [640, 780, 10], [70, 900, 7], [590, 960, 8], [420, 130, 6]];
+    for (var s = 0; s < stars.length; s++) {
+      var tw = 0.35 + 0.55 * Math.abs(Math.sin(tc * 2.2 + s * 1.3));
+      g.fillStyle = s % 2 ? 'rgba(233, 200, 106, ' + tw.toFixed(2) + ')' : 'rgba(185, 169, 228, ' + tw.toFixed(2) + ')';
+      g.beginPath(); g.arc(stars[s][0], stars[s][1], stars[s][2], 0, Math.PI * 2); g.fill();
+    }
+    // 타이틀
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#1B4D5C';
+    g.font = '800 64px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+    g.fillText('이음선 소리 합창단', W / 2, 172);
+    g.fillStyle = '#50646C';
+    g.font = '700 28px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+    g.fillText('내 목소리로 만든 AI 통화 합창', W / 2, 222);
+
+    // 참여 친구
+    var roles = choirAssignments();
+    var people = [];
+    roles.forEach(function (r) { if (!people.some(function (p) { return p.id === r.friend.id; })) people.push(r.friend); });
+    var events = choir.events || [];
+    var n = people.length;
+    var cols = n > 3 ? Math.ceil(n / 2) : n;
+    var rows = n > 3 ? 2 : 1;
+    for (var i = 0; i < n; i++) {
+      var p = people[i];
+      var row = Math.floor(i / cols);
+      var col = i % cols;
+      var rowCount = rows === 1 ? n : (row === 0 ? cols : n - cols);
+      var spacing = Math.min(230, W / (Math.max(1, rowCount) + 0.5));
+      var cx = W / 2 + (col - (rowCount - 1) / 2) * spacing;
+      var cy = rows === 1 ? 540 : (row === 0 ? 450 : 700);
+      // 리듬 바운스
+      var bounce = 0;
+      var glow = 0;
+      for (var e = 0; e < events.length; e++) {
+        var ev = events[e];
+        if (ev.friendId !== p.id) continue;
+        var k = (tc - ev.t) / (ev.dur + 0.14);
+        if (k >= 0 && k <= 1) {
+          var b = Math.sin(Math.PI * k);
+          if (b > bounce) bounce = b;
+          if (b > glow) glow = b;
+        }
+      }
+      var r = 104 + bounce * 10;
+      var yy = cy - bounce * 26;
+      g.save();
+      g.fillStyle = 'rgba(255, 255, 255, ' + (0.72 + glow * 0.25).toFixed(2) + ')';
+      g.beginPath(); g.arc(cx, yy - 6, r + 10 + glow * 10, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(27, 77, 92, ' + (0.16 + glow * 0.35).toFixed(2) + ')';
+      g.lineWidth = 4;
+      g.stroke();
+      var img = choirImage(p.species);
+      if (img && img.complete && img.naturalWidth) {
+        var size = 208;
+        g.drawImage(img, cx - size / 2, yy - size / 2 - 6, size, size);
+      }
+      g.restore();
+      // 이름표
+      g.font = '800 26px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+      var nm = p.name.length > 9 ? p.name.slice(0, 9) + '…' : p.name;
+      var tw2 = g.measureText(nm).width + 34;
+      g.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      var pillY = yy + r - 4;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(cx - tw2 / 2, pillY, tw2, 42, 21);
+      else g.rect(cx - tw2 / 2, pillY, tw2, 42);
+      g.fill();
+      g.fillStyle = '#17252B';
+      g.textBaseline = 'middle';
+      g.fillText(nm, cx, pillY + 22);
+      g.textBaseline = 'alphabetic';
+    }
+
+    // 파형
+    var peaks = choir.peaks;
+    var bars = 44;
+    var barW = 9, gap = 5;
+    var startX = (W - (bars * (barW + gap) - gap)) / 2;
+    var baseY = 1030;
+    var shift = Math.floor(tc * 11);
+    for (var bi = 0; bi < bars; bi++) {
+      var amp;
+      if (peaks && peaks.length) {
+        amp = peaks[(bi + shift) % peaks.length];
+      } else {
+        amp = 0.25 + 0.25 * Math.abs(Math.sin(tc * 6 + bi * 0.6));
+      }
+      var beatPulse = 0.85 + 0.15 * Math.abs(Math.cos((tc - CHOIR_START) / CHOIR_STEP * Math.PI));
+      var bh = 10 + amp * beatPulse * 112;
+      g.fillStyle = bi % 3 === 0 ? 'rgba(216, 111, 69, 0.8)' : 'rgba(70, 125, 108, 0.78)';
+      g.beginPath();
+      if (g.roundRect) g.roundRect(startX + bi * (barW + gap), baseY - bh / 2, barW, bh, barW / 2);
+      else g.rect(startX + bi * (barW + gap), baseY - bh / 2, barW, bh);
+      g.fill();
+    }
+
+    // 진행 막대
+    var px0 = 60, px1 = W - 60, py = 1122;
+    g.fillStyle = 'rgba(27, 77, 92, 0.14)';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(px0, py, px1 - px0, 10, 5); else g.rect(px0, py, px1 - px0, 10);
+    g.fill();
+    g.fillStyle = '#D86F45';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(px0, py, (px1 - px0) * clamp(tc / CHOIR_SEC, 0, 1), 10, 5); else g.rect(px0, py, (px1 - px0) * clamp(tc / CHOIR_SEC, 0, 1), 10);
+    g.fill();
+
+    // 꼬리말
+    g.fillStyle = '#1B4D5C';
+    g.font = '800 30px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+    g.fillText('이음선 · ieumseon.github.io', W / 2, 1206);
+    g.fillStyle = '#50646C';
+    g.font = '600 22px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+    g.fillText('#이음선 #소리합창단 #AI목소리 #Shorts', W / 2, 1246);
+  }
+
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    try { link.click(); } catch (e) {}
+    setTimeout(function () {
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      if (link.parentNode) link.parentNode.removeChild(link);
+    }, 2000);
+  }
+
+  function choirMeta() {
+    var title = '이음선 소리 합창단 · 내 목소리로 만든 AI 전화 상담 합창 #Shorts';
+    var desc = [
+      '내 목소리를 녹음해서 만든 소리 공방 합창단이에요.',
+      '거위와 마법 친구들의 목소리를 도-미-솔-도 화음과 리듬으로 섞어 짧은 합창 쇼츠를 만들었어요.',
+      '이음선은 사장님 목소리로 070 AI 전화 상담을 받아 주는 서비스예요. 목소리 분석 리포트와 합창단은 https://ieumseon.github.io 에서 바로 체험할 수 있어요.'
+    ].join('\n');
+    var tags = '#이음선 #소리합창단 #AI목소리 #AI전화상담 #쇼츠 #Shorts';
+    return { title: title, desc: desc, tags: tags, full: '제목: ' + title + '\n\n설명:\n' + desc + '\n\n' + tags };
+  }
+
+  function fillChoirMembers() {
+    var roles = choirAssignments();
+    var el = $('#choir-members');
+    if (!el) return;
+    var seen = {};
+    var parts = [];
+    roles.forEach(function (r) {
+      var key = r.friend.id + ':' + r.role;
+      if (seen[key]) return;
+      seen[key] = 1;
+      var sp = SPECIES[r.friend.species] || SPECIES.goose;
+      parts.push(r.friend.name + '(' + sp.ko + ' · ' + CHOIR_ROLE_NAMES[r.role] + ' · ' + ZONES[r.zone].name + ')');
+    });
+    el.textContent = '참여 ' + roles.length + '개 화음 역할 · ' + parts.join(' / ');
+  }
+
+  function fillChoirMeta() {
+    var ta = $('#choir-meta-text');
+    if (ta) ta.value = choirMeta().full;
+  }
+
+  function copyChoirMeta() {
+    var ta = $('#choir-meta-text');
+    var text = ta ? ta.value : '';
+    if (!text) fillChoirMeta();
+    text = ta ? ta.value : '';
+    function ok() { showToast('쇼츠 제목·설명·해시태그를 복사했어요. 유튜브에 붙여 넣어 보세요.'); }
+    function fallback() {
+      try {
+        ta.focus(); ta.select();
+        var done = document.execCommand('copy');
+        if (done) ok(); else showToast('복사가 막혔어요. 아래 칸을 길게 눌러 직접 복사해 주세요.');
+      } catch (e) { showToast('복사가 막혔어요. 아래 칸을 길게 눌러 직접 복사해 주세요.'); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok).catch(fallback);
+    } else fallback();
+  }
+
+  function stopChoirPlay(quiet) {
+    var p = choir.playing;
+    choir.playing = null;
+    if (p) {
+      try { p.src.onended = null; p.src.stop(); } catch (e) {}
+      try { p.src.disconnect(); } catch (e) {}
+      try { p.gain.disconnect(); } catch (e) {}
+    }
+    var btn = $('#choir-play-btn');
+    if (btn) btn.textContent = '합창 미리듣기';
+    if (!quiet) drawChoirFrame($('#choir-canvas'), 0);
+  }
+
+  function toggleChoirPlay() {
+    if (choir.playing) { stopChoirPlay(false); return; }
+    if (state.muted) { showToast('소리를 꺼 두었어요. 소리 켜기를 누르면 합창이 들려요.'); return; }
+    var status = $('#choir-status');
+    if (status) status.textContent = '합창을 도-미-솔-도 화음으로 믹싱하고 있어요...';
+    buildChoirBuffer().then(function (buf) {
+      if (!buf) { showToast('합창을 만들지 못했어요.'); if (status) status.textContent = '합창을 만들지 못했어요. 다시 눌러 주세요.'; return; }
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      var gain = ctx.createGain();
+      gain.gain.value = 0.95;
+      src.connect(gain); gain.connect(audio.master);
+      var started = ctx.currentTime;
+      var handle = { src: src, gain: gain };
+      choir.playing = handle;
+      var btn = $('#choir-play-btn');
+      if (btn) btn.textContent = '합창 멈추기';
+      if (status) status.textContent = '합창 재생 중 · 약 ' + CHOIR_SEC + '초 (도-미-솔-도 화음 · 구역 효과 적용)';
+      src.onended = function () { if (choir.playing === handle) stopChoirPlay(true); };
+      try { src.start(); } catch (e) { stopChoirPlay(false); return; }
+      var canvas = $('#choir-canvas');
+      function tick() {
+        if (choir.playing !== handle) return;
+        var t = ctx.currentTime - started;
+        drawChoirFrame(canvas, t);
+        if (t < CHOIR_SEC + 0.2) requestAnimationFrame(tick);
+      }
+      tick();
+      try { document.dispatchEvent(new CustomEvent('studio:choirPlay', { detail: { seconds: CHOIR_SEC } })); } catch (e) {}
+    });
+  }
+
+  function downloadChoirWav() {
+    var btn = $('#choir-wav-btn');
+    if (btn) btn.disabled = true;
+    var status = $('#choir-status');
+    buildChoirBuffer().then(function (buf) {
+      if (btn) btn.disabled = false;
+      if (!buf) { showToast('합창을 만들지 못했어요.'); return; }
+      var wav = encodeWav(buf);
+      downloadBlob(wav, 'ieumseon-choir.wav');
+      if (status) status.textContent = '합창 WAV(' + Math.round(wav.size / 1024) + 'KB · 약 ' + CHOIR_SEC + '초)를 저장했어요.';
+      showToast('합창 WAV 파일을 저장했어요.');
+      try { document.dispatchEvent(new CustomEvent('studio:choirWav', { detail: { bytes: wav.size, seconds: CHOIR_SEC } })); } catch (e) {}
+    }).catch(function () { if (btn) btn.disabled = false; showToast('합창을 만들지 못했어요.'); });
+  }
+
+  function pickVideoMime() {
+    if (!window.MediaRecorder) return '';
+    var list = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    for (var i = 0; i < list.length; i++) {
+      try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {}
+    }
+    return '';
+  }
+
+  function recordChoirVideo() {
+    if (choir.recording) return;
+    if (!state.friends.length) { showToast('먼저 거위 목소리를 확인해 주세요.'); return; }
+    var btn = $('#choir-video-btn');
+    var status = $('#choir-status');
+    var canvas = $('#choir-canvas');
+    if (!canvas || typeof canvas.captureStream !== 'function' || !window.MediaRecorder) {
+      if (status) status.textContent = '이 브라우저에서는 영상 녹화를 지원하지 않아요. 합창 WAV를 저장해 다른 편집 앱에서 영상으로 만들어 보세요.';
+      showToast('이 브라우저에서는 쇼츠 영상 녹화를 지원하지 않아요.');
+      return;
+    }
+    choir.recording = true;
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = '합창 음원을 준비하고 있어요...';
+    buildChoirBuffer().then(function (buf) {
+      if (!buf) throw new Error('no buffer');
+      var ctx = ensureAudio();
+      if (!ctx) throw new Error('no audio');
+      var mime = pickVideoMime();
+      var stream = canvas.captureStream(30);
+      var dest = ctx.createMediaStreamDestination();
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      var gain = ctx.createGain();
+      gain.gain.value = 0.95;
+      src.connect(gain); gain.connect(dest);
+      gain.connect(ctx.destination);
+      var aTracks = dest.stream.getAudioTracks();
+      if (aTracks.length) stream.addTrack(aTracks[0]);
+      var rec;
+      try { rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2600000 }) : new MediaRecorder(stream); }
+      catch (e) {
+        try { rec = new MediaRecorder(stream); } catch (e2) { throw new Error('recorder'); }
+      }
+      var chunks = [];
+      rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      rec.onstop = function () {
+        try { src.onended = null; src.stop(); } catch (e) {}
+        try { gain.disconnect(); } catch (e) {}
+        try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+        choir.recording = false;
+        if (btn) btn.disabled = false;
+        var type = rec.mimeType || mime || 'video/webm';
+        var ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+        var blob = new Blob(chunks, { type: type });
+        if (!blob.size) {
+          if (status) status.textContent = '영상 만들기에 실패했어요. 다시 눌러 주세요.';
+          showToast('쇼츠 영상을 만들지 못했어요. 다시 눌러 주세요.');
+          return;
+        }
+        downloadBlob(blob, 'ieumseon-choir-shorts.' + ext);
+        if (status) status.textContent = '합창 쇼츠 영상(' + ext.toUpperCase() + ', 약 ' + (CHOIR_SEC + 0.3).toFixed(1) + '초 · 720×1280)을 저장했어요. 유튜브에 올려 보세요!';
+        showToast('합창 쇼츠 영상을 저장했어요.');
+        try { document.dispatchEvent(new CustomEvent('studio:choirVideo', { detail: { bytes: blob.size, type: type, ext: ext } })); } catch (e) {}
+        drawChoirFrame(canvas, 0);
+      };
+      var started = ctx.currentTime + 0.08;
+      rec.start();
+      src.start(started);
+      if (status) status.textContent = '합창 쇼츠 영상(약 ' + (CHOIR_SEC + 0.3).toFixed(1) + '초)을 녹화하고 있어요... 소리를 끄지 마세요.';
+      function tick() {
+        if (!choir.recording) return;
+        var t = Math.max(0, ctx.currentTime - started);
+        drawChoirFrame(canvas, t);
+        if (t >= CHOIR_SEC + 0.35) {
+          try { rec.stop(); } catch (e) {}
+          return;
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    }).catch(function () {
+      choir.recording = false;
+      if (btn) btn.disabled = false;
+      if (status) status.textContent = '이 브라우저에서는 영상 녹화를 지원하지 않아요. 합창 WAV를 저장해 다른 편집 앱에서 영상으로 만들어 보세요.';
+      showToast('쇼츠 영상을 만들지 못했어요. 합창 WAV를 저장해 보세요.');
+    });
+  }
+
+  function openChoir() {
+    var modal = $('#choir-modal');
+    if (!modal) return;
+    if (!state.friends.length) { showToast('먼저 거위 목소리를 확인해 주세요.'); return; }
+    choir.opener = document.activeElement;
+    choir.events = choirBuildEvents();
+    modal.hidden = false;
+    document.body.classList.add('studio-locked');
+    fillChoirMembers();
+    fillChoirMeta();
+    var roles = choirAssignments();
+    roles.forEach(function (r) { choirImage(r.friend.species); });
+    drawChoirFrame($('#choir-canvas'), 0);
+    var status = $('#choir-status');
+    if (status) status.textContent = '합창 미리듣기를 누르면 도-미-솔-도 화음으로 섞은 합창이 바로 재생돼요.';
+    buildChoirBuffer().then(function (buf) {
+      if (buf && !modal.hidden) drawChoirFrame($('#choir-canvas'), 0);
+    });
+    var first = $('#choir-play-btn');
+    if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 40);
+  }
+
+  function closeChoir() {
+    var modal = $('#choir-modal');
+    if (!modal || modal.hidden) return;
+    stopChoirPlay(true);
+    modal.hidden = true;
+    var v = $('#verify-modal');
+    var s = $('#species-modal');
+    if ((!v || v.hidden) && (!s || s.hidden)) document.body.classList.remove('studio-locked');
+    if (choir.opener && choir.opener.focus) { try { choir.opener.focus({ preventScroll: true }); } catch (e) {} }
+    choir.opener = null;
+  }
+
+  /* ---------------------------------------------------------------
      11. 시작
      --------------------------------------------------------------- */
   function bindClick(sel, fn) {
@@ -1613,13 +2890,15 @@
     if (!section) return;
 
     loadState();
-    state.friends.forEach(function (a) {
-      idb.get(a.id).then(function (blob) {
+    var idbLoads = state.friends.map(function (a) {
+      return idb.get(a.id).then(function (blob) {
         if (blob && typeof Blob !== 'undefined' && blob instanceof Blob) {
           voiceBlobs[a.id] = blob;
           delete buffers[a.id];
         } else if (a.hasVoice) {
           a.hasVoice = false;
+          a.analysis = null;
+          a.analysisAt = 0;
           saveState();
           updateChrome();
         }
@@ -1637,12 +2916,32 @@
     initSpecies();
     initRanking();
     renderFriends();
+    renderAnalysis();
+    if (idbLoads.length) {
+      Promise.all(idbLoads).then(function () { renderAnalysis(); });
+    }
 
     bindClick('#hero-verify-btn', function () { openVerify({ mode: 'new', species: 'goose' }); });
     bindClick('#studio-start-btn', function () { openVerify({ mode: 'new', species: 'goose' }); });
     bindClick('#studio-empty-btn', function () { openVerify({ mode: 'new', species: 'goose' }); });
     bindClick('#studio-add-btn', openSpecies);
+    bindClick('#studio-choir-btn', openChoir);
+    bindClick('#choir-close', closeChoir);
+    $$('[data-close-choir]').forEach(function (el) { el.addEventListener('click', closeChoir); });
+    bindClick('#choir-play-btn', toggleChoirPlay);
+    bindClick('#choir-wav-btn', downloadChoirWav);
+    bindClick('#choir-video-btn', recordChoirVideo);
+    bindClick('#choir-copy-btn', copyChoirMeta);
     bindClick('#studio-mute', function () { setMuted(!state.muted); });
+    bindClick('#analysis-wav-btn', downloadVoiceWav);
+    bindClick('#analysis-apply-btn', applyWithVoice);
+    var consent = $('#f-consent');
+    if (consent) {
+      consent.addEventListener('change', function () {
+        var row = $('#f-consent-row');
+        if (row && consent.checked) row.classList.remove('is-highlight');
+      });
+    }
     bindClick('#studio-rerecord-btn', function () {
       var a = findFriend(selectedId);
       if (a) openVerify({ mode: 'rerecord', species: a.species, friendId: a.id });
@@ -1654,8 +2953,10 @@
       if (ev.key !== 'Escape') return;
       var vModal = $('#verify-modal');
       var sModal = $('#species-modal');
+      var cModal = $('#choir-modal');
       if (vModal && !vModal.hidden) closeVerify();
       else if (sModal && !sModal.hidden) closeSpecies();
+      else if (cModal && !cModal.hidden) closeChoir();
     });
 
     var stage = $('#studio-stage');

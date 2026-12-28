@@ -1077,6 +1077,55 @@ select.field-error, input.field-error, textarea.field-error {
 ::placeholder { color: #93A5AC; opacity: 1; }
 
 .pf-sink { display: none; }
+.form-check label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(27, 77, 92, 0.16);
+  background: #FAFCFB;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.form-check input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  flex: 0 0 20px;
+  accent-color: var(--coral);
+  cursor: pointer;
+}
+.form-check-text {
+  display: grid;
+  gap: 3px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink);
+  min-width: 0;
+}
+.form-check-text strong { font-weight: 800; }
+.form-check-text small {
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--slate);
+  font-weight: 500;
+}
+.form-check.is-highlight label {
+  border-color: var(--coral);
+  background: #FFF6F1;
+  box-shadow: 0 0 0 5px rgba(216, 111, 69, 0.16);
+  animation: consentPulse 1.3s ease-in-out 2;
+}
+@keyframes consentPulse {
+  0%, 100% { box-shadow: 0 0 0 5px rgba(216, 111, 69, 0.16); }
+  50% { box-shadow: 0 0 0 10px rgba(216, 111, 69, 0.05); }
+}
+#f-voice-report {
+  font-size: 0.86rem;
+  line-height: 1.55;
+  min-height: 140px;
+}
 .hp-field {
   position: absolute;
   top: 0;
@@ -1212,6 +1261,7 @@ select.field-error, input.field-error, textarea.field-error {
   .js .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
   .live-dot { animation: none; }
   .btn, .site-nav .nav-cta { transition: none; }
+  .form-check.is-highlight label { animation: none; }
 }
 
 /* ---------- 반응형 ---------- */

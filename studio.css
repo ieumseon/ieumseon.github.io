@@ -1,4 +1,4 @@
-/* 이음선 (ieumseon) — v3 체험: 작은 마녀의 소리 공방 · 우편 거위 주문 확인 · 이달의 인기 소리 랭킹 */
+/* 이음선 (ieumseon) — v4 체험: 작은 마녀의 소리 공방 · 거위 목소리 확인(2.5초) · 실제 음향 분석 리포트 · 합창단 만들기(유튜브 쇼츠) · 이달의 인기 소리 랭킹 */
 
 /* ---------- 공통: 모달 ---------- */
 .studio-modal {
@@ -52,7 +52,7 @@
 .studio-modal-close:hover { background: var(--mist); color: var(--ink); }
 body.studio-locked { overflow: hidden; }
 
-/* ---------- 우편 거위 주문 확인 모달 ---------- */
+/* ---------- 거위 목소리 확인 모달 (2.5초 녹음) ---------- */
 .verify-top {
   display: flex;
   align-items: flex-end;
@@ -212,6 +212,27 @@ body.studio-locked { overflow: hidden; }
   font-size: 0.82rem;
   font-weight: 700;
   line-height: 1.55;
+}
+.verify-analysis {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--teal-soft) 0%, #F3EEFA 100%);
+  border: 1px solid rgba(27, 77, 92, 0.14);
+}
+.verify-analysis-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--teal);
+  line-height: 1.4;
+}
+.verify-analysis-line {
+  margin-top: 3px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .verify-actions { display: grid; gap: 10px; margin-top: 16px; }
 .verify-or {
@@ -621,6 +642,13 @@ body.studio-locked { overflow: hidden; }
   transform-origin: center;
   animation: studioBlink 4.8s infinite;
 }
+.verify-figure .studio-eye,
+.species-opt .studio-eye,
+.studio-empty-goose .studio-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: studioBlink 4.8s infinite;
+}
 @keyframes studioBlink {
   0%, 91%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.1); }
@@ -979,7 +1007,362 @@ body.studio-locked { overflow: hidden; }
   color: var(--slate);
 }
 
+/* ---------- AI 통화용 분석 리포트 카드 (v4 실측) ---------- */
+.analysis-card {
+  margin-top: 18px;
+  background: #fff;
+  border: 1.5px solid rgba(27, 77, 92, 0.12);
+  border-radius: 26px;
+  padding: clamp(18px, 3vw, 28px);
+  box-shadow: 0 30px 64px -48px rgba(23, 61, 74, 0.55);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.analysis-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.analysis-head-copy { min-width: 0; }
+.analysis-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--teal);
+  line-height: 1.3;
+}
+.analysis-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--coral);
+  flex: 0 0 7px;
+}
+.analysis-title {
+  margin-top: 4px;
+  font-size: clamp(1.15rem, 2.4vw, 1.4rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.analysis-subject {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--slate);
+  background: var(--mist);
+  border-radius: 999px;
+  padding: 6px 13px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.analysis-body {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.9fr) minmax(0, 1.6fr);
+  gap: 14px 20px;
+  align-items: stretch;
+}
+.analysis-score {
+  background: linear-gradient(180deg, #F2F9F8 0%, #F0EEF9 100%);
+  border: 1px solid rgba(27, 77, 92, 0.1);
+  border-radius: 20px;
+  padding: 14px 16px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.analysis-score-num {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--teal);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-score-num strong {
+  font-size: clamp(2.1rem, 5vw, 2.7rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.analysis-score-num span {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--slate);
+}
+.analysis-score-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.analysis-gauge {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: #E1EAE8;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.analysis-gauge i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #467D6C 0%, #E0B24A 62%, #D86F45 100%);
+  transition: width 0.4s ease;
+}
+.analysis-warn {
+  margin-top: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #8A4226;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 10px;
+  padding: 6px 9px;
+}
+.analysis-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.analysis-metric {
+  background: var(--mist);
+  border-radius: 16px;
+  padding: 11px 13px;
+  min-width: 0;
+}
+.analysis-metric dt {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--slate);
+  line-height: 1.4;
+}
+.analysis-metric dd {
+  margin: 3px 0 0;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.analysis-metric dd strong {
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-metric dd span {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--slate);
+  overflow-wrap: anywhere;
+}
+.analysis-style {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  background: #FBFDFC;
+  border: 1px dashed rgba(27, 77, 92, 0.22);
+  border-radius: 20px;
+  padding: 14px 16px;
+}
+.analysis-style-main { flex: 1 1 260px; min-width: 0; }
+.analysis-style-kicker {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--coral);
+  letter-spacing: 0.01em;
+}
+.analysis-style-name {
+  margin-top: 2px;
+  font-size: 1.16rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--teal);
+  line-height: 1.35;
+}
+.analysis-style-desc {
+  margin-top: 3px;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--slate);
+}
+.analysis-zone {
+  flex: 0 0 auto;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border-radius: 16px;
+  padding: 8px 14px;
+  line-height: 1.35;
+  max-width: 100%;
+}
+.analysis-basis {
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--slate);
+}
+.analysis-basis summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--teal);
+  font-size: 0.82rem;
+}
+.analysis-basis-text { margin-top: 6px; }
+.analysis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.analysis-actions .btn {
+  padding: 12px 20px;
+  font-size: 0.95rem;
+  flex: 1 1 220px;
+}
+.analysis-actions .studio-tool {
+  padding: 11px 16px;
+  flex: 0 1 auto;
+}
+.analysis-beta {
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--slate);
+}
+.analysis-breakdown-line {
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--slate);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 합창단 만들기 (유튜브 쇼츠) ---------- */
+.studio-tool-choir {
+  background: linear-gradient(180deg, #F2F9F8 0%, #F0EEF9 100%);
+  border-color: rgba(27, 77, 92, 0.2);
+}
+.choir-card { width: min(780px, 100%); }
+.choir-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--teal);
+  line-height: 1.3;
+}
+.choir-title {
+  margin-top: 4px;
+  font-size: clamp(1.2rem, 2.6vw, 1.45rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  padding-right: 38px;
+}
+.choir-sub {
+  margin-top: 6px;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--slate);
+}
+.choir-body {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 16px 20px;
+  margin-top: 16px;
+  align-items: start;
+}
+.choir-stage-wrap {
+  background: var(--mist);
+  border-radius: 20px;
+  padding: 10px;
+}
+.choir-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  background: #EEF5EE;
+}
+.choir-side { display: grid; gap: 10px; min-width: 0; }
+.choir-members {
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.choir-status {
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--slate);
+}
+.choir-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choir-actions .btn {
+  flex: 1 1 100%;
+  padding: 12px 16px;
+  font-size: 0.95rem;
+}
+.choir-actions .studio-tool {
+  flex: 1 1 calc(50% - 4px);
+  text-align: center;
+}
+.choir-meta-label {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.choir-meta-text {
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--slate);
+  background: #FAFCFB;
+  border: 1.5px solid rgba(27, 77, 92, 0.14);
+  border-radius: 14px;
+  padding: 10px 12px;
+  resize: vertical;
+  min-height: 120px;
+}
+.choir-note {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--slate);
+}
+
 /* ---------- 반응형 보정 ---------- */
+@media (max-width: 680px) {
+  .analysis-body { grid-template-columns: 1fr; }
+  .analysis-zone { flex: 1 1 100%; }
+  .analysis-actions .btn { flex: 1 1 100%; }
+  .analysis-actions .studio-tool { flex: 1 1 100%; text-align: center; }
+  .choir-body { grid-template-columns: 1fr; }
+  .choir-stage-wrap { width: min(190px, 100%); margin: 0 auto; }
+  .choir-actions .studio-tool { flex: 1 1 100%; }
+}
+@media (max-width: 380px) {
+  .analysis-metrics { grid-template-columns: 1fr; }
+}
 @media (max-width: 680px) {
   .hero-actions .btn { flex: 1 1 100%; }
   .hero-actions .btn.btn-ghost { flex: 1 1 calc(50% - 6px); padding: 14px 10px; font-size: 0.93rem; }
@@ -1012,6 +1395,8 @@ body.studio-locked { overflow: hidden; }
   .studio-empty-goose,
   .verify-figure svg,
   .studio-friend .studio-eye,
+  .verify-figure .studio-eye,
+  .species-opt .studio-eye,
   .studio-friend.is-hop .studio-figure,
   .studio-friend.is-walking .studio-figure,
   .studio-figure svg,
@@ -1019,5 +1404,6 @@ body.studio-locked { overflow: hidden; }
   .rank-card.is-playing .rank-wave i,
   .verify-rec-btn[data-recording="true"]::after,
   .studio-auto.is-on::before { animation: none !important; }
+  .analysis-gauge i { transition: none; }
   .studio-modal-card { animation: none; }
 }
