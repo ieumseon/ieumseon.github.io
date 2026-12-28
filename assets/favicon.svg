@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="이음선">
+  <defs>
+    <linearGradient id="ieum-fav-line" x1="15%" y1="85%" x2="85%" y2="15%">
+      <stop offset="0" stop-color="#D86F45"/>
+      <stop offset="1" stop-color="#1B4D5C"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#FBFCFA"/>
+  <path d="M15 44.5 C 28 44.5 29 20 50 20" fill="none" stroke="url(#ieum-fav-line)" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="15" cy="44.5" r="5.8" fill="#D86F45"/>
+  <circle cx="50" cy="20" r="5.8" fill="#1B4D5C"/>
+</svg>
