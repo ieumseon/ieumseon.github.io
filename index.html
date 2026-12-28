@@ -30,6 +30,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="zoo.css" />
 
   <script type="application/ld+json">
   {
@@ -72,8 +73,8 @@
         <span class="brand-word">이음선</span>
       </a>
       <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="#zoo">동물 우리</a>
         <a href="#calc">요금 비교</a>
-        <a href="#flow">연동 방식</a>
         <a class="nav-cta" href="#apply">사전 신청</a>
       </nav>
     </div>
@@ -89,12 +90,13 @@
           <h1 id="hero-title">전화 한 통의 첫인사,<br /><span class="hl">더 싸고 더 편하게</span> 잇습니다.</h1>
           <p class="hero-sub">개발 몰라도 1분이면 내 가게 <span class="code-pill">070</span> AI 상담원을 시작해요. 목소리 자유 교체 · 실시간 대화 기록 · AI 요약까지 한 화면에서 확인해요.</p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#apply">얼리버드 신청하기</a>
+            <button type="button" class="btn btn-primary" id="hero-verify-btn" aria-haspopup="dialog">체험 가입하기</button>
+            <a class="btn btn-ghost" href="#apply">얼리버드 신청하기</a>
             <a class="btn btn-ghost" href="#calc">요금 직접 계산하기</a>
           </div>
           <ul class="hero-notes" aria-label="안내">
-            <li>사전 신청은 무료이고, 지금 결제되는 금액은 없어요.</li>
-            <li>정식 출시 전까지 요금과 기능은 달라질 수 있어요.</li>
+            <li>체험 가입은 거위가 목소리를 확인하면 끝나고, 지금 결제되는 금액은 없어요.</li>
+            <li>사전 신청은 무료이고, 정식 출시 전까지 요금과 기능은 달라질 수 있어요.</li>
           </ul>
         </div>
 
@@ -135,7 +137,144 @@
       </div>
     </section>
 
-    <!-- 2. 연동 방식 -->
+    <!-- 2. 동물 우리 (v2 체험) -->
+    <section id="zoo" class="section zoo" aria-labelledby="zoo-title">
+      <div class="wrap">
+        <div class="zoo-head reveal">
+          <div class="zoo-head-copy">
+            <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>거위 본인 확인 · 체험</p>
+            <h2 id="zoo-title" class="sec-title">가입하면 여기가 <span class="zoo-hl">내 동물 우리</span>가 돼요</h2>
+            <p class="sec-lead">거위가 목소리를 확인하면 우리에 쏙 들어가 살아요. 동물을 누르면 방금 그 소리가 나고, 6초마다 한 번씩 차례로 울어요. 잡아서 다른 소리 구역으로 옮겨 보세요.</p>
+          </div>
+          <div class="zoo-head-cta">
+            <button type="button" class="btn btn-primary" id="zoo-start-btn" aria-haspopup="dialog">🪿 거위 본인 확인하고 입장하기</button>
+            <p class="zoo-cta-note">녹음·이름·위치는 내 브라우저에만 저장돼요.</p>
+          </div>
+        </div>
+
+        <div class="zoo-board" id="zoo-board">
+          <div class="zoo-stage" id="zoo-stage" aria-label="내 동물 우리">
+            <div class="zoo-zones" aria-hidden="true">
+              <div class="zoo-zone zone-meadow"><span class="zoo-zone-name">맑은 마당</span><span class="zoo-zone-hint">원본 소리</span></div>
+              <div class="zoo-zone zone-hill"><span class="zoo-zone-name">바람 언덕</span><span class="zoo-zone-hint">1.2배속 경쾌</span></div>
+              <div class="zoo-zone zone-echo"><span class="zoo-zone-name">메아리 방</span><span class="zoo-zone-hint">잔향 메아리</span></div>
+            </div>
+
+            <button type="button" class="zoo-mute" id="zoo-mute" aria-pressed="false" aria-label="우리 소리 음소거">
+              <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6" /><path d="M18.2 6.5a8 8 0 0 1 0 11" /></svg>
+              <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M16 9.5l5 5M21 9.5l-5 5" /></svg>
+              <span id="zoo-mute-label">음소거</span>
+            </button>
+
+            <div class="zoo-empty" id="zoo-empty">
+              <div class="zoo-empty-goose" id="zoo-empty-goose" aria-hidden="true"></div>
+              <p class="zoo-empty-title">아직 우리가 비어 있어요</p>
+              <p class="zoo-empty-sub">거위 본인 확인을 마치면 첫 동물이 우리에 들어와 살아요.</p>
+              <button type="button" class="btn btn-primary" id="zoo-empty-btn" aria-haspopup="dialog">🪿 거위 본인 확인 시작</button>
+            </div>
+
+            <div class="zoo-animals" id="zoo-animals"></div>
+          </div>
+
+          <div class="zoo-bar">
+            <div class="zoo-status">
+              <p class="zoo-auto" id="zoo-auto-status">거위 본인 확인을 마치면 우리가 열려요.</p>
+              <p class="zoo-selected" id="zoo-selected-label">거위 본인 확인을 마치면 우리가 열려요.</p>
+            </div>
+            <div class="zoo-tools">
+              <button type="button" class="zoo-tool" id="zoo-add-btn" aria-haspopup="dialog">동물 더 데려오기</button>
+              <button type="button" class="zoo-tool" id="zoo-rerecord-btn" disabled>다시 녹음</button>
+              <button type="button" class="zoo-tool zoo-tool-danger" id="zoo-delete-btn" disabled>동물 삭제</button>
+              <button type="button" class="zoo-tool zoo-tool-ghost" id="zoo-reset-btn" disabled>우리 초기화</button>
+            </div>
+          </div>
+          <p class="zoo-note">※ 베타 체험은 서버 회원가입 DB 연결 전이라, 이름·녹음·동물 위치는 내 브라우저(localStorage·IndexedDB)에만 저장돼요. 다른 기기나 다른 사람에게는 보이지 않아요.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 이달의 인기 거위 랭킹 -->
+    <section id="ranking" class="section ranking" aria-labelledby="ranking-title">
+      <div class="wrap">
+        <div class="sec-head ranking-head reveal">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>이달의 인기 거위 랭킹</p>
+            <h2 id="ranking-title" class="sec-title">목소리가 모이면, 인기 거위 랭킹이 열려요</h2>
+            <p class="sec-lead">사람들이 모은 거위 목소리가 많아지면 서로의 목소리를 듣고 좋아요를 누르며 랭킹을 다퉈요. 1등과 인기 목소리는 이음선 공식 AI 목소리 후보로 초대돼요.</p>
+          </div>
+          <span class="ranking-badge">예시 화면 · 공유 DB 연결 예정</span>
+        </div>
+
+        <ol class="rank-list">
+          <li class="rank-card reveal">
+            <span class="rank-no">예시 1위</span>
+            <span class="rank-avatar" aria-hidden="true"></span>
+            <div class="rank-info">
+              <p class="rank-name">아침 꽥</p>
+              <p class="rank-concept">맑고 또렷한 첫인사 톤</p>
+            </div>
+            <span class="rank-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="rank-play" data-tone="0" aria-label="예시 1위 아침 꽥 합성 톤 미리듣기"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5l7 4.5-7 4.5z" /></svg><span>미리듣기</span></button>
+            <span class="rank-like">♥ 좋아요 자리</span>
+          </li>
+          <li class="rank-card reveal">
+            <span class="rank-no">예시 2위</span>
+            <span class="rank-avatar" aria-hidden="true"></span>
+            <div class="rank-info">
+              <p class="rank-name">든든 꽥</p>
+              <p class="rank-concept">낮고 믿음 가는 통화 목소리</p>
+            </div>
+            <span class="rank-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="rank-play" data-tone="1" aria-label="예시 2위 든든 꽥 합성 톤 미리듣기"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5l7 4.5-7 4.5z" /></svg><span>미리듣기</span></button>
+            <span class="rank-like">♥ 좋아요 자리</span>
+          </li>
+          <li class="rank-card reveal">
+            <span class="rank-no">예시 3위</span>
+            <span class="rank-avatar" aria-hidden="true"></span>
+            <div class="rank-info">
+              <p class="rank-name">재빠른 꽥</p>
+              <p class="rank-concept">1.2배속 경쾌한 전달 톤</p>
+            </div>
+            <span class="rank-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="rank-play" data-tone="2" aria-label="예시 3위 재빠른 꽥 합성 톤 미리듣기"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5l7 4.5-7 4.5z" /></svg><span>미리듣기</span></button>
+            <span class="rank-like">♥ 좋아요 자리</span>
+          </li>
+          <li class="rank-card reveal">
+            <span class="rank-no">예시 4위</span>
+            <span class="rank-avatar" aria-hidden="true"></span>
+            <div class="rank-info">
+              <p class="rank-name">다정 꽥</p>
+              <p class="rank-concept">부드러운 메아리 안내 톤</p>
+            </div>
+            <span class="rank-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="rank-play" data-tone="3" aria-label="예시 4위 다정 꽥 합성 톤 미리듣기"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5l7 4.5-7 4.5z" /></svg><span>미리듣기</span></button>
+            <span class="rank-like">♥ 좋아요 자리</span>
+          </li>
+          <li class="rank-card reveal">
+            <span class="rank-no">예시 5위</span>
+            <span class="rank-avatar" aria-hidden="true"></span>
+            <div class="rank-info">
+              <p class="rank-name">새벽 꽥</p>
+              <p class="rank-concept">24시간 긴급 출동 안내 톤</p>
+            </div>
+            <span class="rank-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <button type="button" class="rank-play" data-tone="4" aria-label="예시 5위 새벽 꽥 합성 톤 미리듣기"><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5l7 4.5-7 4.5z" /></svg><span>미리듣기</span></button>
+            <span class="rank-like">♥ 좋아요 자리</span>
+          </li>
+        </ol>
+
+        <div class="rank-cta reveal">
+          <div>
+            <h3>내 거위도 랭킹에 도전할 수 있어요</h3>
+            <p>정식 랭킹 서버가 열리면 1등·인기 목소리는 <strong>이음선 공식 AI 목소리 후보(수익 10% 쉐어)</strong>로 초대됩니다. 지금 우리에 들어 있는 내 거위는 공유 DB가 연결되는 대로 랭킹 후보가 돼요.</p>
+          </div>
+          <a class="btn btn-ghost" href="#zoo">내 동물 우리 보기</a>
+        </div>
+        <p class="rank-note">※ 위 카드 5개는 랭킹 화면을 미리 보여 드리는 예시이며, 실제 사람의 목소리나 실제 좋아요 수가 아니에요. 미리듣기 버튼의 소리도 합성 예시 톤이에요.</p>
+      </div>
+    </section>
+
+    <!-- 4. 연동 방식 -->
     <section id="flow" class="section flow" aria-labelledby="flow-title">
       <div class="wrap">
         <div class="sec-head reveal">
@@ -169,7 +308,7 @@
       </div>
     </section>
 
-    <!-- 3. 요금 계산기 -->
+    <!-- 5. 요금 계산기 -->
     <section id="calc" class="section calc" aria-labelledby="calc-title">
       <div class="wrap">
         <div class="sec-head reveal">
@@ -276,7 +415,7 @@
       </div>
     </section>
 
-    <!-- 4. 핵심 기능 -->
+    <!-- 6. 핵심 기능 -->
     <section id="features" class="section features" aria-labelledby="features-title">
       <div class="wrap">
         <div class="sec-head reveal">
@@ -334,7 +473,7 @@
       </div>
     </section>
 
-    <!-- 5. 실전 적용 -->
+    <!-- 7. 실전 적용 -->
     <section class="section proof" aria-labelledby="proof-title">
       <div class="wrap">
         <div class="sec-head reveal">
@@ -358,7 +497,7 @@
       </div>
     </section>
 
-    <!-- 6. 얼리버드 사전 신청 -->
+    <!-- 8. 얼리버드 사전 신청 -->
     <section id="apply" class="section apply" aria-labelledby="apply-title">
       <div class="wrap apply-wrap">
         <div class="apply-intro reveal">
@@ -451,6 +590,7 @@
         <p>사장님과 고객을 반갑게 잇는 든든한 선</p>
       </div>
       <nav class="footer-nav" aria-label="바닥 메뉴">
+        <a href="#zoo">동물 우리</a>
         <a href="#calc">요금 비교</a>
         <a href="#flow">연동 방식</a>
         <a href="#apply">사전 신청</a>
@@ -462,6 +602,73 @@
     </div>
   </footer>
 
+  <!-- 거위 본인 확인 모달 -->
+  <div class="zoo-modal" id="verify-modal" hidden>
+    <div class="zoo-modal-backdrop" data-close-verify></div>
+    <div class="zoo-modal-card verify-card" role="dialog" aria-modal="true" aria-labelledby="verify-title">
+      <button type="button" class="zoo-modal-close" id="verify-close" aria-label="닫기">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <div class="verify-top">
+        <div class="verify-goose" id="verify-animal" aria-hidden="true"></div>
+        <div class="verify-speech-wrap">
+          <h2 class="verify-speech" id="verify-title">본인 확인이 필요합니다! 아무 소리나 들려주세요.</h2>
+          <p class="verify-sub" id="verify-sub">거위가 목소리를 기억해 두고, 우리에 들어가 살아요.</p>
+        </div>
+      </div>
+
+      <div class="verify-field">
+        <label for="verify-name">이름</label>
+        <input id="verify-name" type="text" maxlength="12" autocomplete="off" placeholder="예: 내 거위" value="내 거위" />
+      </div>
+
+      <div class="verify-rec">
+        <div class="verify-meter" id="verify-meter" role="meter" aria-label="마이크 음량" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="verify-meter-fill" id="verify-meter-fill"></div>
+          <div class="verify-meter-ticks" aria-hidden="true"></div>
+        </div>
+        <div class="verify-rec-row">
+          <button type="button" class="verify-rec-btn" id="verify-record" data-recording="false" aria-label="녹음 시작">
+            <span class="verify-rec-dot" aria-hidden="true"></span>
+          </button>
+          <div class="verify-rec-info">
+            <p class="verify-timer" id="verify-timer">00:00 / 00:15</p>
+            <p class="verify-rec-state" id="verify-rec-state">빨간 버튼을 누르면 최대 15초 동안 녹음해요.</p>
+          </div>
+        </div>
+        <div class="verify-playback" id="verify-playback" hidden>
+          <button type="button" class="verify-chip-btn" id="verify-preview-btn">미리듣기</button>
+          <button type="button" class="verify-chip-btn" id="verify-rerecord-btn">다시 녹음</button>
+        </div>
+        <p class="verify-error" id="verify-error" role="alert" hidden></p>
+      </div>
+
+      <div class="verify-actions">
+        <button type="button" class="btn btn-primary btn-block" id="verify-enter-btn" disabled>이 목소리로 우리 입장하기</button>
+        <div class="verify-or"><span>마이크가 없거나 권한을 막았다면</span></div>
+        <button type="button" class="btn btn-ghost btn-block" id="verify-default-btn">기본 거위 소리로 바로 입장하기</button>
+      </div>
+
+      <p class="verify-note">※ 현재 베타 체험은 서버 회원가입 DB 연결 전이라, 이름·녹음·동물 위치는 내 브라우저에만 저장됩니다.</p>
+    </div>
+  </div>
+
+  <!-- 동물 더 데려오기 모달 -->
+  <div class="zoo-modal" id="species-modal" hidden>
+    <div class="zoo-modal-backdrop" data-close-species></div>
+    <div class="zoo-modal-card species-card" role="dialog" aria-modal="true" aria-labelledby="species-title">
+      <button type="button" class="zoo-modal-close" id="species-close" aria-label="닫기">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <h2 class="species-title" id="species-title">어떤 친구를 더 데려올까요?</h2>
+      <p class="species-sub">고른 친구도 목소리를 확인하면 우리에 들어와요. 각자 다른 목소리로 살 수 있어요.</p>
+      <div class="species-grid" id="species-grid"></div>
+    </div>
+  </div>
+
+  <div class="zoo-toast" id="zoo-toast" role="status" aria-live="polite"></div>
+
   <script src="app.js" defer></script>
+  <script src="zoo.js" defer></script>
 </body>
 </html>
