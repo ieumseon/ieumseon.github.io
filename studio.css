@@ -1,4 +1,4 @@
-/* 이음선 (ieumseon) — v6 체험: 따뜻한 초원 소리 공방 · 직접 만든 친구만 표시 · 거위 목소리 확인(2.5초) · 실제 음향 분석 리포트 · 합창단 만들기(유튜브 쇼츠) · 이달의 인기 소리 랭킹 */
+/* 이음선 (ieumseon) — v7 체험: 따뜻한 초원 소리 공방 · 첫 친구는 내 거위 고정 · 친구 더 부르기 랜덤 동물 10종 · 거위 목소리 확인(2.5초) · 실제 음향 분석 리포트 · 합창단 만들기(유튜브 쇼츠) · 이달의 인기 소리 랭킹 */
 
 /* ---------- 공통: 모달 ---------- */
 .studio-modal {
@@ -257,8 +257,8 @@ body.studio-locked { overflow: hidden; }
   color: var(--slate);
 }
 
-/* ---------- 친구 더 부르기 모달 ---------- */
-.species-card { width: min(520px, 100%); }
+/* ---------- 친구 더 부르기 모달 (v7 랜덤 동물 추첨) ---------- */
+.species-card { width: min(480px, 100%); }
 .species-title {
   font-size: 1.24rem;
   font-weight: 800;
@@ -271,28 +271,79 @@ body.studio-locked { overflow: hidden; }
   font-size: 0.88rem;
   line-height: 1.6;
   color: var(--slate);
+  word-break: keep-all;
 }
-.species-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 18px;
+.species-draw {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--teal-soft) 0%, #F3EEFA 100%);
+  border: 1px solid rgba(27, 77, 92, 0.10);
 }
-.species-opt {
+.species-stage {
+  flex: 0 0 clamp(96px, 30vw, 140px);
+  width: clamp(96px, 30vw, 140px);
+  aspect-ratio: 1 / 1;
   display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 10px 4px 9px;
-  border-radius: 18px;
-  border: 1.5px solid rgba(27, 77, 92, 0.12);
-  background: #fff;
-  cursor: pointer;
+  place-items: center;
+}
+.species-stage svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 12px 12px rgba(23, 61, 74, 0.14));
+  animation: studioBreathe 2.8s ease-in-out infinite;
+}
+.species-draw-info {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+}
+.species-banner {
+  font-size: clamp(0.95rem, 3vw, 1.08rem);
+  font-weight: 800;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.species-sound {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--teal);
+  word-break: keep-all;
+}
+.species-reroll {
   font-family: inherit;
-  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  font-size: 0.83rem;
+  font-weight: 800;
+  color: var(--teal);
+  background: #fff;
+  border: 1.5px solid rgba(27, 77, 92, 0.22);
+  border-radius: 999px;
+  padding: 8px 15px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
 }
-.species-opt:hover { transform: translateY(-2px); border-color: var(--teal); box-shadow: 0 14px 26px -18px rgba(23, 61, 74, 0.5); }
-.species-opt svg { width: 100%; max-width: 64px; height: auto; }
-.species-opt strong { font-size: 0.8rem; font-weight: 800; color: var(--ink); line-height: 1.3; text-align: center; }
+.species-reroll:hover { border-color: var(--teal); background: var(--teal-soft); transform: translateY(-1px); }
+.species-reroll:active { transform: scale(0.97); }
+.species-field { margin-top: 14px; display: grid; gap: 6px; }
+.species-field label { font-size: 0.86rem; font-weight: 800; color: var(--ink); }
+.species-field input[type="text"] { padding: 12px 14px; }
+.species-actions { display: grid; gap: 10px; margin-top: 14px; }
+.species-note {
+  margin-top: 12px;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--slate);
+  word-break: keep-all;
+}
 
 /* ---------- 내 소리 공방 섹션 ---------- */
 #studio {
@@ -588,7 +639,7 @@ body.studio-locked { overflow: hidden; }
   animation: studioBlink 4.8s infinite;
 }
 .verify-figure .studio-eye,
-.species-opt .studio-eye {
+.species-stage .studio-eye {
   transform-box: fill-box;
   transform-origin: center;
   animation: studioBlink 4.8s infinite;
@@ -1319,7 +1370,7 @@ body.studio-locked { overflow: hidden; }
   .studio-tool { flex: 1 1 calc(50% - 4px); text-align: center; padding: 10px 8px; }
   .rank-card { padding: 12px 13px; }
   .rank-wave { display: none; }
-  .species-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .species-draw { gap: 12px; padding: 12px; }
 }
 
 @media (max-width: 380px) {
@@ -1328,6 +1379,8 @@ body.studio-locked { overflow: hidden; }
   .studio-mute { padding: 8px 11px 8px 9px; font-size: 0.78rem; top: 10px; right: 10px; }
   .verify-top { gap: 10px; }
   .verify-speech { padding: 10px 12px; }
+  .species-draw { gap: 10px; padding: 11px; }
+  .species-stage { flex-basis: 88px; width: 88px; }
   .rank-no { min-width: 56px; padding: 4px 8px; font-size: 0.72rem; }
   .rank-avatar { flex-basis: 46px; width: 46px; height: 46px; }
   .rank-avatar svg { width: 40px; height: 40px; }
@@ -1336,9 +1389,10 @@ body.studio-locked { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .studio-figure,
   .verify-figure svg,
+  .species-stage svg,
   .studio-friend .studio-eye,
   .verify-figure .studio-eye,
-  .species-opt .studio-eye,
+  .species-stage .studio-eye,
   .studio-friend.is-hop .studio-figure,
   .studio-friend.is-walking .studio-figure,
   .studio-friend.is-resting .studio-figure,

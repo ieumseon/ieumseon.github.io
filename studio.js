@@ -1,4 +1,4 @@
-/* 이음선 (ieumseon) — v6 체험: 따뜻한 초원 소리 공방 · 직접 만든 친구만 표시 · 전체 자유 횡단·휴식(walk↔rest)·겹침 · 거위·아기 오리·친구들 · 2.5초 녹음 · 실제 음향 분석 리포트 · 이달의 인기 소리 랭킹 */
+/* 이음선 (ieumseon) — v7 체험: 따뜻한 초원 소리 공방 · 첫 친구는 내 거위 고정 · 친구 더 부르기 랜덤 동물 10종 · 전체 자유 횡단·휴식(walk↔rest)·겹침 · 2.5초 녹음 · 실제 음향 분석 리포트 · 이달의 인기 소리 랭킹 */
 (function () {
   'use strict';
 
@@ -9,6 +9,14 @@
   function num(v, fallback) { var n = Number(v); return isFinite(n) ? n : fallback; }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function fmtRecSec(ms) { return (Math.min(MAX_REC_MS, Math.max(0, ms)) / 1000).toFixed(1); }
+  // 받침 유무에 따라 조사를 골라요 (아기 토끼는 '가', 포근 양은 '이')
+  function josa(word, withBatchim, withoutBatchim) {
+    var w = String(word || '');
+    if (!w) return withoutBatchim;
+    var ch = w.charCodeAt(w.length - 1);
+    if (ch < 0xAC00 || ch > 0xD7A3) return withoutBatchim;
+    return ((ch - 0xAC00) % 28) ? withBatchim : withoutBatchim;
+  }
 
   /* ---------------------------------------------------------------
      1. 설정: 친구 · 소리 효과 · 랭킹 예시
@@ -17,17 +25,57 @@
   var AUTO_SEC = 6;
   var DRAG_THRESHOLD = 6;
   var STORE_KEY = 'ieumseon.studio.v3';
-  var STATE_VER = 4; // v6: 자동으로 깔리던 시드 친구 0마리 — 직접 만든 친구만 저장·표시해요
+  var STATE_VER = 5; // v7: 첫 친구는 거위 고정 · 랜덤 동물 10종 · 직접 만든 친구만 저장·표시해요
 
   var SPECIES = {
+    // 첫 번째 친구 — 거위 고정 (초원에 혼자 있을 때 첫 입장은 언제나 거위예요)
     goose: {
       ko: '거위', defaultName: '내 거위', bubbles: ['꽥!', '꽥꽥!'],
       call: { wave: 'sawtooth', f0: 620, f1: 430, dur: 0.30, gap: 0.16, count: 2, vol: 0.20, lp: 1500, vibrato: 26, vibDepth: 18 }
     },
+    // ▼ v7 랜덤 동물 10종 — '친구 더 부르기'를 누를 때마다 이 중 한 종이 랜덤으로 찾아와요
     duck: {
       ko: '아기 오리', defaultName: '아기 오리', bubbles: ['꽥꽥!', '꽉꽉!'],
       call: { wave: 'triangle', f0: 560, f1: 400, dur: 0.18, gap: 0.10, count: 3, vol: 0.20, lp: 2300, vibrato: 30, vibDepth: 18 }
     },
+    rabbit: {
+      ko: '아기 토끼', defaultName: '아기 토끼', bubbles: ['깡총!', '깡총깡총!'],
+      call: { wave: 'sine', f0: 900, f1: 1320, dur: 0.09, gap: 0.075, count: 3, vol: 0.18, lp: 3600, vibrato: 0, vibDepth: 0 }
+    },
+    sheep: {
+      ko: '포근 양', defaultName: '포근 양', bubbles: ['매애~', '매애!'],
+      call: { wave: 'sawtooth', f0: 360, f1: 300, dur: 0.56, gap: 0.16, count: 2, vol: 0.17, lp: 1000, vibrato: 8, vibDepth: 30 }
+    },
+    dog: {
+      ko: '강아지', defaultName: '강아지', bubbles: ['멍멍!', '왈왈!'],
+      call: { wave: 'square', f0: 250, f1: 150, dur: 0.12, gap: 0.11, count: 2, vol: 0.14, lp: 800, vibrato: 0, vibDepth: 0 }
+    },
+    cat: {
+      ko: '고양이', defaultName: '고양이', bubbles: ['야옹~', '야옹!'],
+      call: { wave: 'sine', f0: 520, f1: 820, dur: 0.48, gap: 0.14, count: 1, vol: 0.22, lp: 2400, vibrato: 6, vibDepth: 14 }
+    },
+    chick: {
+      ko: '병아리', defaultName: '병아리', bubbles: ['삐약!', '삐약삐약!'],
+      call: { wave: 'triangle', f0: 1250, f1: 1700, dur: 0.07, gap: 0.06, count: 3, vol: 0.16, lp: 4200, vibrato: 0, vibDepth: 0 }
+    },
+    bear: {
+      ko: '아기 곰', defaultName: '아기 곰', bubbles: ['웅~', '웅웅~'],
+      call: { wave: 'triangle', f0: 190, f1: 150, dur: 0.46, gap: 0.18, count: 1, vol: 0.22, lp: 700, vibrato: 9, vibDepth: 12 }
+    },
+    squirrel: {
+      ko: '다람쥐', defaultName: '다람쥐', bubbles: ['찍찍!', '찍찍찍!'],
+      call: { wave: 'square', f0: 980, f1: 780, dur: 0.06, gap: 0.05, count: 4, vol: 0.13, lp: 3000, vibrato: 0, vibDepth: 0 }
+    },
+    fox: {
+      ko: '여우', defaultName: '여우', bubbles: ['콩콩!', '콩콩콩!'],
+      call: { wave: 'triangle', f0: 700, f1: 1050, dur: 0.12, gap: 0.09, count: 2, vol: 0.18, lp: 3000, vibrato: 0, vibDepth: 0 }
+    },
+    frog: {
+      ko: '개구리', defaultName: '개구리', bubbles: ['개굴!', '개굴개굴!'],
+      call: { wave: 'sawtooth', f0: 230, f1: 180, dur: 0.14, gap: 0.08, count: 3, vol: 0.16, lp: 900, vibrato: 22, vibDepth: 20 }
+    },
+    // ▼ v6 이전 사물 친구 5종 — '친구 더 부르기' 기본 풀에서는 숨기되,
+    //    예전 localStorage에 저장된 사물 친구가 있으면 깨지지 않고 그대로 그려지도록 호환 유지
     quill: {
       ko: '소리 깃펜', defaultName: '내 깃펜', bubbles: ['사각사각!', '소록소록'],
       call: { wave: 'triangle', f0: 880, f1: 1180, dur: 0.10, gap: 0.06, count: 3, vol: 0.18, lp: 3200, vibrato: 0, vibDepth: 0 }
@@ -49,7 +97,9 @@
       call: { wave: 'sine', f0: 659, f1: 494, dur: 0.55, gap: 0.16, count: 2, vol: 0.20, lp: 1900, vibrato: 4, vibDepth: 10 }
     }
   };
-  var ADD_SPECIES = ['goose', 'duck', 'quill', 'lantern', 'teacup', 'plane', 'hourglass'];
+  // v7 '친구 더 부르기' 랜덤 풀 — 동물 10종만 나와요 (사물 친구 5종은 풀에서 제외)
+  var ANIMAL_SPECIES = ['duck', 'rabbit', 'sheep', 'dog', 'cat', 'chick', 'bear', 'squirrel', 'fox', 'frog'];
+  var ADD_SPECIES = ANIMAL_SPECIES; // 호환용 별칭
 
   // 소리 효과 3종 — 초원 위에는 아이콘·라벨·빛 번짐을 두지 않아요.
   // 친구가 서 있는 자리(왼쪽·가운데·오른쪽)에 따라 소리 효과가 바뀌고,
@@ -140,6 +190,213 @@
       '<g class="studio-eye"><circle cx="69.5" cy="45.5" r="3.4" fill="#17252B"/><circle cx="70.5" cy="44.3" r="1.15" fill="#FFFFFF"/></g>' +
       '<ellipse cx="41.5" cy="56" rx="5" ry="2.9" fill="#F7B6A0" opacity="0.8"/>' +
       '<ellipse cx="78.5" cy="56" rx="5" ry="2.9" fill="#F7B6A0" opacity="0.8"/>'
+    ),
+    // 하양·분홍 긴 귀 아기 토끼 — 깡총
+    rabbit: svgWrap(
+      '<ellipse cx="46" cy="110" rx="12" ry="5.5" fill="#FFFFFF" stroke="#D9C7CB" stroke-width="2.4"/>' +
+      '<ellipse cx="74" cy="110" rx="12" ry="5.5" fill="#FFFFFF" stroke="#D9C7CB" stroke-width="2.4"/>' +
+      '<circle cx="23" cy="86" r="9" fill="#FFFFFF" stroke="#D9C7CB" stroke-width="2.4"/>' +
+      '<ellipse cx="60" cy="84" rx="29" ry="24" fill="#FFFFFF" stroke="#D9C7CB" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="88" rx="15" ry="14" fill="#FFF4F6"/>' +
+      '<ellipse cx="47" cy="25" rx="9" ry="24" fill="#FFFFFF" stroke="#D9C7CB" stroke-width="2.5" transform="rotate(-8 47 25)"/>' +
+      '<ellipse cx="47" cy="26" rx="4.5" ry="15" fill="#F9C6CE" transform="rotate(-8 47 26)"/>' +
+      '<ellipse cx="73" cy="25" rx="9" ry="24" fill="#FFFFFF" stroke="#D9C7CB" stroke-width="2.5" transform="rotate(8 73 25)"/>' +
+      '<ellipse cx="73" cy="26" rx="4.5" ry="15" fill="#F9C6CE" transform="rotate(8 73 26)"/>' +
+      '<circle cx="60" cy="54" r="21" fill="#FFFFFF" stroke="#D9C7CB" stroke-width="2.5"/>' +
+      '<ellipse cx="49" cy="96" rx="6.5" ry="4.2" fill="#FFFFFF" stroke="#D9C7CB" stroke-width="1.8"/>' +
+      '<ellipse cx="71" cy="96" rx="6.5" ry="4.2" fill="#FFFFFF" stroke="#D9C7CB" stroke-width="1.8"/>' +
+      '<path d="M57.5 57.5 Q60 56 62.5 57.5 Q61.5 60.2 60 60.2 Q58.5 60.2 57.5 57.5 Z" fill="#F08B8B"/>' +
+      '<path d="M60 60.2 V62.4 M60 62.4 Q57 64.6 55 62.4 M60 62.4 Q63 64.6 65 62.4" fill="none" stroke="#B58A8E" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<g class="studio-eye"><circle cx="50.5" cy="50.5" r="3.4" fill="#17252B"/><circle cx="51.5" cy="49.3" r="1.15" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="69.5" cy="50.5" r="3.4" fill="#17252B"/><circle cx="70.5" cy="49.3" r="1.15" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="42" cy="62" rx="5.2" ry="3" fill="#F7B6A0" opacity="0.8"/>' +
+      '<ellipse cx="78" cy="62" rx="5.2" ry="3" fill="#F7B6A0" opacity="0.8"/>'
+    ),
+    // 몽실 크림 양털 포근 양 — 매애
+    sheep: svgWrap(
+      '<rect x="46" y="98" width="7" height="13" rx="3.5" fill="#E8D0AE"/>' +
+      '<rect x="67" y="98" width="7" height="13" rx="3.5" fill="#E8D0AE"/>' +
+      '<ellipse cx="49.5" cy="111" rx="6" ry="3.8" fill="#B99B74"/>' +
+      '<ellipse cx="70.5" cy="111" rx="6" ry="3.8" fill="#B99B74"/>' +
+      '<circle cx="32" cy="74" r="11" fill="#FFF8E8" stroke="#D8C9A8" stroke-width="2.5"/>' +
+      '<circle cx="88" cy="74" r="11" fill="#FFF8E8" stroke="#D8C9A8" stroke-width="2.5"/>' +
+      '<circle cx="42" cy="62" r="11" fill="#FFF8E8" stroke="#D8C9A8" stroke-width="2.5"/>' +
+      '<circle cx="78" cy="62" r="11" fill="#FFF8E8" stroke="#D8C9A8" stroke-width="2.5"/>' +
+      '<circle cx="60" cy="58" r="12" fill="#FFF8E8" stroke="#D8C9A8" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="84" rx="29" ry="22" fill="#FFF8E8"/>' +
+      '<ellipse cx="60" cy="88" rx="20" ry="15" fill="#FFFDF4"/>' +
+      '<path d="M46 86 q4 -5 8 0 M64 88 q4 -5 8 0" fill="none" stroke="#E4D6B8" stroke-width="2" stroke-linecap="round"/>' +
+      '<ellipse cx="38" cy="61" rx="8" ry="4.5" fill="#EBD3B2" stroke="#C9AE88" stroke-width="2" transform="rotate(-22 38 61)"/>' +
+      '<ellipse cx="82" cy="61" rx="8" ry="4.5" fill="#EBD3B2" stroke="#C9AE88" stroke-width="2" transform="rotate(22 82 61)"/>' +
+      '<ellipse cx="60" cy="66" rx="15" ry="16" fill="#F3DFC4" stroke="#C9AE88" stroke-width="2.4"/>' +
+      '<circle cx="49" cy="51" r="9" fill="#FFF8E8" stroke="#D8C9A8" stroke-width="2.4"/>' +
+      '<circle cx="60" cy="47" r="10" fill="#FFF8E8" stroke="#D8C9A8" stroke-width="2.4"/>' +
+      '<circle cx="71" cy="51" r="9" fill="#FFF8E8" stroke="#D8C9A8" stroke-width="2.4"/>' +
+      '<ellipse cx="60" cy="52" rx="9" ry="5" fill="#FFF8E8"/>' +
+      '<ellipse cx="60" cy="73" rx="3.2" ry="2.2" fill="#B58A8E"/>' +
+      '<path d="M60 75.2 Q57.5 78 55 76 M60 75.2 Q62.5 78 65 76" fill="none" stroke="#9C7A6A" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<g class="studio-eye"><circle cx="52" cy="66" r="3.3" fill="#17252B"/><circle cx="52.9" cy="64.8" r="1.1" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="68" cy="66" r="3.3" fill="#17252B"/><circle cx="68.9" cy="64.8" r="1.1" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="45" cy="74" rx="4.8" ry="2.8" fill="#F7B6A0" opacity="0.8"/>' +
+      '<ellipse cx="75" cy="74" rx="4.8" ry="2.8" fill="#F7B6A0" opacity="0.8"/>'
+    ),
+    // 따뜻한 베이지·접힌 귀 강아지 — 멍멍
+    dog: svgWrap(
+      '<path d="M86 86 Q102 82 98 64" fill="none" stroke="#D2B48F" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M86 86 Q102 82 98 64" fill="none" stroke="#F3DCC1" stroke-width="5.5" stroke-linecap="round"/>' +
+      '<ellipse cx="45" cy="109" rx="11" ry="5.5" fill="#F3DCC1" stroke="#D2B48F" stroke-width="2.4"/>' +
+      '<ellipse cx="75" cy="109" rx="11" ry="5.5" fill="#F3DCC1" stroke="#D2B48F" stroke-width="2.4"/>' +
+      '<ellipse cx="60" cy="84" rx="28" ry="22" fill="#F3DCC1" stroke="#D2B48F" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="88" rx="15" ry="13" fill="#FBF0E0"/>' +
+      '<ellipse cx="36" cy="50" rx="9" ry="17" fill="#D9AC7C" stroke="#C0905F" stroke-width="2.2" transform="rotate(18 36 50)"/>' +
+      '<ellipse cx="84" cy="50" rx="9" ry="17" fill="#D9AC7C" stroke="#C0905F" stroke-width="2.2" transform="rotate(-18 84 50)"/>' +
+      '<circle cx="60" cy="52" r="22" fill="#F3DCC1" stroke="#D2B48F" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="61" rx="13" ry="10" fill="#FBF0E0"/>' +
+      '<ellipse cx="50" cy="38" rx="3" ry="2.2" fill="#E4C3A0"/>' +
+      '<ellipse cx="70" cy="38" rx="3" ry="2.2" fill="#E4C3A0"/>' +
+      '<ellipse cx="60" cy="56.5" rx="4.8" ry="3.4" fill="#4A3A30"/>' +
+      '<path d="M60 60 Q56 66 51.5 63.5 M60 60 Q64 66 68.5 63.5" fill="none" stroke="#8A6A52" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M58 64.2 Q60 68.5 62 64.2 Z" fill="#F08B8B"/>' +
+      '<g class="studio-eye"><circle cx="50" cy="48" r="3.5" fill="#17252B"/><circle cx="51" cy="46.8" r="1.2" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="70" cy="48" r="3.5" fill="#17252B"/><circle cx="71" cy="46.8" r="1.2" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="41.5" cy="58" rx="5" ry="2.9" fill="#F7B6A0" opacity="0.8"/>' +
+      '<ellipse cx="78.5" cy="58" rx="5" ry="2.9" fill="#F7B6A0" opacity="0.8"/>'
+    ),
+    // 치즈 연주황·뾰족 귀 고양이 — 야옹
+    cat: svgWrap(
+      '<path d="M86 88 Q104 84 100 64" fill="none" stroke="#D9A25E" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M86 88 Q104 84 100 64" fill="none" stroke="#F6C98A" stroke-width="5.5" stroke-linecap="round"/>' +
+      '<ellipse cx="46" cy="109" rx="10.5" ry="5.5" fill="#F6C98A" stroke="#D9A25E" stroke-width="2.4"/>' +
+      '<ellipse cx="74" cy="109" rx="10.5" ry="5.5" fill="#F6C98A" stroke="#D9A25E" stroke-width="2.4"/>' +
+      '<ellipse cx="60" cy="84" rx="27" ry="21" fill="#F6C98A" stroke="#D9A25E" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="88" rx="14" ry="12" fill="#FFF3E0"/>' +
+      '<path d="M39 40 L42 14 L60 28 Z" fill="#F6C98A" stroke="#D9A25E" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M43 34 L45 21 L54 28 Z" fill="#F8C1B4"/>' +
+      '<path d="M81 40 L78 14 L60 28 Z" fill="#F6C98A" stroke="#D9A25E" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M77 34 L75 21 L66 28 Z" fill="#F8C1B4"/>' +
+      '<circle cx="60" cy="51" r="22" fill="#F6C98A" stroke="#D9A25E" stroke-width="2.5"/>' +
+      '<path d="M55 32 L55 38 M60 30 L60 37 M65 32 L65 38" fill="none" stroke="#D98F45" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<ellipse cx="60" cy="60" rx="11" ry="8" fill="#FFF3E0"/>' +
+      '<path d="M57 56 L63 56 L60 60 Z" fill="#E58C8C"/>' +
+      '<path d="M60 60 Q56 64.5 52 62.5 M60 60 Q64 64.5 68 62.5" fill="none" stroke="#9C7554" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path d="M40 58 L27 55 M40 63 L28 64 M80 58 L93 55 M80 63 L92 64" fill="none" stroke="#C98D50" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<g class="studio-eye"><circle cx="50.5" cy="49" r="3.5" fill="#17252B"/><circle cx="51.5" cy="47.8" r="1.2" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="69.5" cy="49" r="3.5" fill="#17252B"/><circle cx="70.5" cy="47.8" r="1.2" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="42" cy="60" rx="4.8" ry="2.7" fill="#F7B6A0" opacity="0.7"/>' +
+      '<ellipse cx="78" cy="60" rx="4.8" ry="2.7" fill="#F7B6A0" opacity="0.7"/>'
+    ),
+    // 동글 노랑·작은 부리 병아리 — 삐약
+    chick: svgWrap(
+      '<rect x="48" y="98" width="5.5" height="11" rx="2.7" fill="#F2A24B"/>' +
+      '<rect x="66.5" y="98" width="5.5" height="11" rx="2.7" fill="#F2A24B"/>' +
+      '<path d="M44 112 Q44 108.5 48 108.5 L56 108.5 Q60 108.5 60 112 Q60 114.5 56 114.5 L48 114.5 Q44 114.5 44 112 Z" fill="#F2A24B"/>' +
+      '<path d="M60 112 Q60 108.5 64 108.5 L72 108.5 Q76 108.5 76 112 Q76 114.5 72 114.5 L64 114.5 Q60 114.5 60 112 Z" fill="#F2A24B"/>' +
+      '<path d="M32 82 Q20 78 26 90 Q31 96 40 92 Z" fill="#FFE47E" stroke="#E2BE4E" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<ellipse cx="60" cy="82" rx="29" ry="25" fill="#FFE47E" stroke="#E2BE4E" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="86" rx="16" ry="14" fill="#FFF3BC"/>' +
+      '<path d="M35 78 Q25 86 34 95 Q42 100 52 92 Q44 88 43 80 Z" fill="#FFD95C" stroke="#E2BE4E" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M85 78 Q95 86 86 95 Q78 100 68 92 Q76 88 77 80 Z" fill="#FFD95C" stroke="#E2BE4E" stroke-width="2" stroke-linejoin="round"/>' +
+      '<circle cx="60" cy="50" r="24" fill="#FFF0A8" stroke="#E2BE4E" stroke-width="2.5"/>' +
+      '<path d="M58 27 Q58 19 62 25 Q64 17 67 26" fill="none" stroke="#E2BE4E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M55 53 Q60 50 65 53 Q63 57 60 58 Q57 57 55 53 Z" fill="#F2A24B" stroke="#D9822B" stroke-width="1.4" stroke-linejoin="round"/>' +
+      '<path d="M57 58 L60 62 L63 58 Z" fill="#E8903A" stroke="#D9822B" stroke-width="1.1" stroke-linejoin="round"/>' +
+      '<g class="studio-eye"><circle cx="51" cy="46" r="3.4" fill="#17252B"/><circle cx="52" cy="44.8" r="1.15" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="69" cy="46" r="3.4" fill="#17252B"/><circle cx="70" cy="44.8" r="1.15" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="41" cy="57" rx="5" ry="2.9" fill="#F7B6A0" opacity="0.8"/>' +
+      '<ellipse cx="79" cy="57" rx="5" ry="2.9" fill="#F7B6A0" opacity="0.8"/>'
+    ),
+    // 부드러운 브라운 아기 곰 — 웅~
+    bear: svgWrap(
+      '<ellipse cx="45" cy="109" rx="11" ry="5.5" fill="#D9B28C" stroke="#B88C62" stroke-width="2.4"/>' +
+      '<ellipse cx="75" cy="109" rx="11" ry="5.5" fill="#D9B28C" stroke="#B88C62" stroke-width="2.4"/>' +
+      '<ellipse cx="45" cy="109" rx="5" ry="2.6" fill="#F5E3CB"/>' +
+      '<ellipse cx="75" cy="109" rx="5" ry="2.6" fill="#F5E3CB"/>' +
+      '<ellipse cx="60" cy="84" rx="28" ry="22" fill="#D9B28C" stroke="#B88C62" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="88" rx="15" ry="13" fill="#F0D7BA"/>' +
+      '<ellipse cx="34" cy="84" rx="7" ry="10" fill="#D9B28C" stroke="#B88C62" stroke-width="2.2" transform="rotate(18 34 84)"/>' +
+      '<ellipse cx="86" cy="84" rx="7" ry="10" fill="#D9B28C" stroke="#B88C62" stroke-width="2.2" transform="rotate(-18 86 84)"/>' +
+      '<circle cx="40" cy="30" r="10" fill="#D9B28C" stroke="#B88C62" stroke-width="2.4"/>' +
+      '<circle cx="40" cy="30" r="5" fill="#EBC9A8"/>' +
+      '<circle cx="80" cy="30" r="10" fill="#D9B28C" stroke="#B88C62" stroke-width="2.4"/>' +
+      '<circle cx="80" cy="30" r="5" fill="#EBC9A8"/>' +
+      '<circle cx="60" cy="52" r="22" fill="#D9B28C" stroke="#B88C62" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="61" rx="12" ry="9.5" fill="#F5E3CB"/>' +
+      '<ellipse cx="60" cy="56.5" rx="4.6" ry="3.2" fill="#3E2C22"/>' +
+      '<path d="M60 60 Q56.5 66 52 63.5 M60 60 Q63.5 66 68 63.5" fill="none" stroke="#8A6A52" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<g class="studio-eye"><circle cx="50.5" cy="47.5" r="3.4" fill="#17252B"/><circle cx="51.5" cy="46.3" r="1.15" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="69.5" cy="47.5" r="3.4" fill="#17252B"/><circle cx="70.5" cy="46.3" r="1.15" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="41.5" cy="57" rx="5" ry="2.8" fill="#F7B6A0" opacity="0.8"/>' +
+      '<ellipse cx="78.5" cy="57" rx="5" ry="2.8" fill="#F7B6A0" opacity="0.8"/>'
+    ),
+    // 도토리를 안은 다람쥐 — 찍찍
+    squirrel: svgWrap(
+      '<path d="M82 92 C112 92 114 48 88 32 C98 50 92 66 76 72 Z" fill="#C9803F" stroke="#A9662F" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M90 82 C102 72 102 54 91 42" fill="none" stroke="#E7A86C" stroke-width="3" stroke-linecap="round" opacity="0.85"/>' +
+      '<ellipse cx="47" cy="109" rx="10" ry="5.2" fill="#E0A46C" stroke="#B87A45" stroke-width="2.3"/>' +
+      '<ellipse cx="72" cy="109" rx="10" ry="5.2" fill="#E0A46C" stroke="#B87A45" stroke-width="2.3"/>' +
+      '<ellipse cx="58" cy="84" rx="25" ry="22" fill="#E0A46C" stroke="#B87A45" stroke-width="2.5"/>' +
+      '<ellipse cx="56" cy="88" rx="14" ry="13" fill="#F5D9B8"/>' +
+      '<ellipse cx="36" cy="96" rx="7" ry="6" fill="#E0A46C" stroke="#B87A45" stroke-width="2"/>' +
+      '<ellipse cx="36" cy="92" rx="6.2" ry="7" fill="#C98A4B" stroke="#9E6A36" stroke-width="1.8"/>' +
+      '<path d="M29.8 89 Q36 83.5 42.2 89 Z" fill="#8C5A2E"/>' +
+      '<path d="M36 85 l0 -4" fill="none" stroke="#6E4522" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M42 36 Q38 22 50 26 Q52 30 52 34 Z" fill="#E0A46C" stroke="#B87A45" stroke-width="2.3" stroke-linejoin="round"/>' +
+      '<path d="M45 33 Q43 27.5 49 29.5 Z" fill="#F3C7A4"/>' +
+      '<path d="M74 36 Q78 22 66 26 Q64 30 64 34 Z" fill="#E0A46C" stroke="#B87A45" stroke-width="2.3" stroke-linejoin="round"/>' +
+      '<path d="M71 33 Q73 27.5 67 29.5 Z" fill="#F3C7A4"/>' +
+      '<circle cx="58" cy="52" r="20" fill="#E0A46C" stroke="#B87A45" stroke-width="2.5"/>' +
+      '<ellipse cx="58" cy="60" rx="10" ry="8" fill="#F5D9B8"/>' +
+      '<ellipse cx="58" cy="56" rx="3.8" ry="2.8" fill="#4A3324"/>' +
+      '<path d="M58 59 Q55 64 51.5 62 M58 59 Q61 64 64.5 62" fill="none" stroke="#8A6A52" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<path d="M56.2 61.8 h3.6 v2.8 q-1.8 1.2 -3.6 0 Z" fill="#FFFFFF" stroke="#B88C62" stroke-width="0.9"/>' +
+      '<g class="studio-eye"><circle cx="50" cy="49" r="3.3" fill="#17252B"/><circle cx="50.9" cy="47.8" r="1.1" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="66" cy="49" r="3.3" fill="#17252B"/><circle cx="66.9" cy="47.8" r="1.1" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="42" cy="58" rx="4.6" ry="2.7" fill="#F7B6A0" opacity="0.8"/>' +
+      '<ellipse cx="74" cy="58" rx="4.6" ry="2.7" fill="#F7B6A0" opacity="0.8"/>'
+    ),
+    // 연주황·흰 볼 여우 — 콩콩
+    fox: svgWrap(
+      '<path d="M80 92 C112 92 116 54 96 38 C102 58 92 72 74 74 Z" fill="#F2A65A" stroke="#D4823C" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M96 38 C106 44 110 56 108 68 C102 58 98 50 92 46 Z" fill="#FFF5E8"/>' +
+      '<ellipse cx="46" cy="109" rx="10" ry="5.2" fill="#5C4636"/>' +
+      '<ellipse cx="74" cy="109" rx="10" ry="5.2" fill="#5C4636"/>' +
+      '<ellipse cx="59" cy="84" rx="26" ry="22" fill="#F2A65A" stroke="#D4823C" stroke-width="2.5"/>' +
+      '<ellipse cx="58" cy="88" rx="14" ry="13" fill="#FFF5E8"/>' +
+      '<path d="M39 42 L39 12 L60 28 Z" fill="#F2A65A" stroke="#D4823C" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M43.5 35 L43.5 20 L54 28 Z" fill="#FBD9B8"/>' +
+      '<path d="M81 42 L81 12 L60 28 Z" fill="#F2A65A" stroke="#D4823C" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M76.5 35 L76.5 20 L66 28 Z" fill="#FBD9B8"/>' +
+      '<circle cx="60" cy="52" r="21" fill="#F2A65A" stroke="#D4823C" stroke-width="2.5"/>' +
+      '<path d="M60 62 Q48 69 41 58 Q49 54 60 60 Z" fill="#FFF5E8"/>' +
+      '<path d="M60 62 Q72 69 79 58 Q71 54 60 60 Z" fill="#FFF5E8"/>' +
+      '<ellipse cx="60" cy="60" rx="10" ry="8" fill="#FFF5E8"/>' +
+      '<ellipse cx="60" cy="57" rx="4" ry="2.9" fill="#3E2C22"/>' +
+      '<path d="M60 60 Q56.5 64.5 52.5 62.5 M60 60 Q63.5 64.5 67.5 62.5" fill="none" stroke="#8A6A52" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<g class="studio-eye"><circle cx="51" cy="49" r="3.4" fill="#17252B"/><circle cx="52" cy="47.8" r="1.15" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="69" cy="49" r="3.4" fill="#17252B"/><circle cx="70" cy="47.8" r="1.15" fill="#FFFFFF"/></g>' +
+      '<ellipse cx="44" cy="60" rx="4.2" ry="2.5" fill="#F7B6A0" opacity="0.6"/>' +
+      '<ellipse cx="76" cy="60" rx="4.2" ry="2.5" fill="#F7B6A0" opacity="0.6"/>'
+    ),
+    // 파스텔 연두 개구리 — 개굴
+    frog: svgWrap(
+      '<ellipse cx="43" cy="110" rx="11" ry="4.8" fill="#8FC977" stroke="#6FA85C" stroke-width="1.8"/>' +
+      '<ellipse cx="77" cy="110" rx="11" ry="4.8" fill="#8FC977" stroke="#6FA85C" stroke-width="1.8"/>' +
+      '<path d="M37 110 v3 M43 110 v3 M49 110 v3 M71 110 v3 M77 110 v3 M83 110 v3" stroke="#5E9450" stroke-width="1.3" stroke-linecap="round"/>' +
+      '<ellipse cx="60" cy="83" rx="31" ry="26" fill="#A9DB8E" stroke="#7FBA6A" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="90" rx="17" ry="13" fill="#E3F5D3"/>' +
+      '<circle cx="46" cy="35" r="12" fill="#A9DB8E" stroke="#7FBA6A" stroke-width="2.5"/>' +
+      '<circle cx="74" cy="35" r="12" fill="#A9DB8E" stroke="#7FBA6A" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="59" rx="27" ry="20" fill="#A9DB8E" stroke="#7FBA6A" stroke-width="2.5"/>' +
+      '<ellipse cx="60" cy="66" rx="19" ry="13" fill="#A9DB8E"/>' +
+      '<circle cx="46" cy="35" r="7.6" fill="#FFFFFF"/>' +
+      '<circle cx="74" cy="35" r="7.6" fill="#FFFFFF"/>' +
+      '<g class="studio-eye"><circle cx="46" cy="36" r="3.3" fill="#17252B"/><circle cx="47" cy="34.8" r="1.1" fill="#FFFFFF"/></g>' +
+      '<g class="studio-eye"><circle cx="74" cy="36" r="3.3" fill="#17252B"/><circle cx="75" cy="34.8" r="1.1" fill="#FFFFFF"/></g>' +
+      '<circle cx="56.5" cy="56.5" r="1.2" fill="#5E9450"/>' +
+      '<circle cx="63.5" cy="56.5" r="1.2" fill="#5E9450"/>' +
+      '<path d="M43 61 Q60 75 77 61" fill="none" stroke="#5E9450" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<ellipse cx="39" cy="66" rx="5" ry="3" fill="#F7B6A0" opacity="0.75"/>' +
+      '<ellipse cx="81" cy="66" rx="5" ry="3" fill="#F7B6A0" opacity="0.75"/>'
     ),
     quill: svgWrap(
       '<path d="M30 98 C36 66 58 40 94 24 C96 52 84 80 48 100 Z" fill="#F4FAF8" stroke="#1B4D5C" stroke-width="2.5" stroke-linejoin="round"/>' +
@@ -439,7 +696,8 @@
     return voice;
   }
 
-  function synthCall(speciesKey, zone, destination, toneOverride) {
+  // v7: 동물마다 고유한 기본 합성 울음소리 — SPECIES[speciesKey].call 스펙으로 파형·음 높이·울음 횟수를 달리해요
+  function synthAnimal(speciesKey, zone, destination, toneOverride) {
     var ctx = audio.ctx;
     if (!ctx) return null;
     var spec = toneOverride || (SPECIES[speciesKey] || SPECIES.goose).call;
@@ -1048,13 +1306,13 @@
           v = playBuffer(buf, zone, a.id);
         }
         if (!v) {
-          v = synthCall(a.species, zone);
+          v = synthAnimal(a.species, zone);
           if (v) v.friendId = a.id;
         }
         if (v) friendVoice[a.id] = v;
       });
     } else {
-      var sv = synthCall(a.species, zone);
+      var sv = synthAnimal(a.species, zone);
       if (sv) {
         sv.friendId = a.id;
         friendVoice[a.id] = sv;
@@ -1831,7 +2089,7 @@
   /* ---------------------------------------------------------------
      8. 거위 목소리 확인 모달 · 2.5초 녹음 · 즉시 음향 분석
      --------------------------------------------------------------- */
-  var verify = { open: false, mode: 'new', species: 'goose', friendId: null, opener: null };
+  var verify = { open: false, mode: 'new', species: 'goose', friendId: null, opener: null, presetName: null };
   var speciesOpener = null;
 
   var rec = {
@@ -2148,8 +2406,11 @@
     verify.mode = opts.mode || 'new';
     verify.species = opts.species || 'goose';
     verify.friendId = opts.friendId || null;
+    verify.presetName = opts.name ? String(opts.name).slice(0, 16) : null;
     verify.opener = document.activeElement;
     if (!SPECIES[verify.species]) verify.species = 'goose';
+    // 첫 친구는 언제나 내 거위 고정 — 초원이 비어 있으면 새 친구는 거위로만 입장해요
+    if (verify.mode === 'new' && state.friends.length === 0) { verify.species = 'goose'; verify.presetName = null; }
     var target = verify.mode === 'rerecord' ? findFriend(verify.friendId) : null;
     if (verify.mode === 'rerecord' && !target) { verify.mode = 'new'; verify.friendId = null; }
     var sp = SPECIES[verify.species];
@@ -2172,14 +2433,14 @@
     } else if (verify.species === 'goose') {
       title.textContent = '본인 확인이 필요합니다! 마법의 한마디를 들려주세요.';
       sub.textContent = '거위가 목소리를 2.5초 동안 병에 담아 두고, 소리 공방에 놓아 둬요.';
-      nameInput.value = sp.defaultName;
+      nameInput.value = verify.presetName || sp.defaultName;
       nameInput.placeholder = '예: ' + sp.defaultName;
       enterBtn.textContent = '이 목소리로 소리 공방 입장하기';
       defBtn.textContent = '기본 거위 소리로 바로 입장하기';
     } else {
       title.textContent = sp.ko + '도 본인 확인이 필요해요! 마법의 한마디를 들려주세요.';
-      sub.textContent = sp.ko + '가 목소리를 2.5초 동안 병에 담아 두고, 소리 공방에 놓아 둬요.';
-      nameInput.value = sp.defaultName;
+      sub.textContent = sp.ko + josa(sp.ko, '이', '가') + ' 목소리를 2.5초 동안 병에 담아 두고, 소리 공방에 놓아 둬요.';
+      nameInput.value = verify.presetName || sp.defaultName;
       nameInput.placeholder = '예: ' + sp.defaultName;
       enterBtn.textContent = '이 목소리로 소리 공방 입장하기';
       defBtn.textContent = '기본 ' + sp.ko + ' 소리로 바로 입장하기';
@@ -2207,21 +2468,66 @@
       try { verify.opener.focus({ preventScroll: true }); } catch (e) {}
     }
     verify.opener = null;
+    verify.presetName = null;
+  }
+
+  // 새 친구를 초원에 바로 입장시켜요 ('기본 소리 그대로 입장' · 검증 완료 공통)
+  function admitNewFriend(speciesKey, name, blob, analysis) {
+    var sp = SPECIES[speciesKey] || SPECIES.goose;
+    var slot = pickSlot();
+    var friend = {
+      id: newId(),
+      species: speciesKey,
+      name: ((name && String(name).trim()) || sp.defaultName).slice(0, 16),
+      x: slot.x,
+      y: slot.y,
+      hasVoice: !!blob,
+      analysis: blob ? (analysis || null) : null,
+      analysisAt: (blob && analysis) ? analysis.measuredAt : 0,
+      createdAt: Date.now(),
+      source: 'user'
+    };
+    state.friends.push(friend);
+    if (blob) {
+      voiceBlobs[friend.id] = blob;
+      idb.put(friend.id, blob).catch(function () {});
+    }
+    if (state.muted) setMuted(false, true);
+    saveState();
+    selectedId = friend.id;
+    renderFriends();
+    renderAnalysis();
+    ensureAudio();
+    armAuto();
+    var mark = friend.hasVoice ? '🎙️ ' : (friend.species === 'goose' ? '🪿 ' : '✨ ');
+    showToast(mark + friend.name + ', 소리 공방에 왔어요!');
+    setTimeout(function () {
+      var board = $('#studio-board');
+      if (board && board.scrollIntoView) {
+        try { board.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      }
+      playFriend(friend, 'welcome');
+    }, 80);
+    return friend;
   }
 
   function completeVerify(useRecording) {
-    var sp = SPECIES[verify.species] || SPECIES.goose;
     var nameInput = $('#verify-name');
     var target = verify.mode === 'rerecord' ? findFriend(verify.friendId) : null;
+    var isNew = verify.mode !== 'rerecord';
+    var speciesKey = verify.species;
+    // ★ 첫 친구는 무조건 내 거위 고정! 초원이 비어 있을 때의 첫 입장은 언제나 거위 1마리
+    if (isNew && state.friends.length === 0) speciesKey = 'goose';
+    var sp = SPECIES[speciesKey] || SPECIES.goose;
     var fallbackName = target ? target.name : sp.defaultName;
-    var name = ((nameInput && nameInput.value.trim()) || fallbackName).slice(0, 16);
+    var typed = nameInput ? nameInput.value.trim() : '';
+    if (isNew && state.friends.length === 0 && typed && typed === (SPECIES[verify.species] || {}).defaultName && speciesKey === 'goose') typed = sp.defaultName;
+    var name = ((typed || fallbackName) || sp.defaultName).slice(0, 16);
     var blob = useRecording ? rec.data : null;
     if (useRecording && !blob) return;
 
-    var friend;
-    var isNew = verify.mode !== 'rerecord';
     if (!isNew) {
-      friend = target;
+      var friend = target;
       if (!friend) return;
       friend.name = name;
       if (blob) {
@@ -2239,47 +2545,28 @@
         delete buffers[friend.id];
         idb.del(friend.id).catch(function () {});
       }
-    } else {
-      var slot = pickSlot();
-      friend = {
-        id: newId(),
-        species: verify.species,
-        name: name,
-        x: slot.x,
-        y: slot.y,
-        hasVoice: !!blob,
-        analysis: blob ? (rec.analysis || null) : null,
-        analysisAt: (blob && rec.analysis) ? rec.analysis.measuredAt : 0,
-        createdAt: Date.now(),
-        source: 'user'
-      };
-      state.friends.push(friend);
-      if (blob) {
-        voiceBlobs[friend.id] = blob;
-        idb.put(friend.id, blob).catch(function () {});
-      }
+      if (state.muted) setMuted(false, true);
+      saveState();
+      selectedId = friend.id;
+      renderFriends();
+      closeVerify();
+      renderAnalysis();
+      ensureAudio();
+      armAuto();
+      showToast(friend.name + ' 목소리를 새로 저장했어요.');
+      setTimeout(function () {
+        var board = $('#studio-board');
+        if (board && board.scrollIntoView) {
+          try { board.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        }
+        playFriend(friend, 'manual');
+      }, 80);
+      return;
     }
 
-    if (state.muted) setMuted(false, true);
-    saveState();
-    selectedId = friend.id;
-    renderFriends();
+    var addedAnalysis = blob ? (rec.analysis || null) : null;
     closeVerify();
-    renderAnalysis();
-    ensureAudio();
-    armAuto();
-    var mark = friend.hasVoice ? '🎙️ ' : (friend.species === 'goose' ? '🪿 ' : '✨ ');
-    showToast(isNew
-      ? mark + friend.name + ', 소리 공방에 왔어요!'
-      : friend.name + ' 목소리를 새로 저장했어요.');
-
-    setTimeout(function () {
-      var board = $('#studio-board');
-      if (board && board.scrollIntoView) {
-        try { board.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
-      }
-      playFriend(friend, isNew ? 'welcome' : 'manual');
-    }, 80);
+    admitNewFriend(speciesKey, name, blob, addedAnalysis);
   }
 
   function initVerify() {
@@ -2322,40 +2609,137 @@
   }
 
   /* ---------------------------------------------------------------
-     9. 친구 더 부르기 모달
+     9. 친구 더 부르기 모달 — 열 때마다 랜덤 동물 10종 중 한 마리 추첨
+        · 직전에 뽑힌 동물·초원에 가장 많이 있는 동물은 가급적 피해 다양하게!
+        · '다시 뽑기': 다른 동물로 즉시 전환 (이름이 기본값이면 새 동물 이름으로 자동 갱신)
+        · 이름을 적고 '2.5초 녹음' 또는 '기본 소리 그대로 입장': 초원에 즉시 추가
      --------------------------------------------------------------- */
+  var speciesDraw = { current: null, recent: [], prevDefault: '', opener: null };
+
+  function pickRandomAnimal(excludeList) {
+    var counts = {};
+    state.friends.forEach(function (a) { counts[a.species] = (counts[a.species] || 0) + 1; });
+    var ex = excludeList || [];
+    var cands = ANIMAL_SPECIES.filter(function (k) { return ex.indexOf(k) < 0; });
+    if (!cands.length) cands = ANIMAL_SPECIES.slice();
+    // 초원에 가장 많이 있는 동물은 가급적 피하고 여러 종이 골고루 나오게!
+    var maxC = 0;
+    ANIMAL_SPECIES.forEach(function (k) { var c = counts[k] || 0; if (c > maxC) maxC = c; });
+    if (maxC >= 1) {
+      var varied = cands.filter(function (k) { return (counts[k] || 0) < maxC; });
+      if (varied.length >= 4) cands = varied;
+    }
+    var total = 0;
+    var weights = cands.map(function (k) {
+      var c = counts[k] || 0;
+      var w = 1 / (1 + c * c * 1.5);
+      total += w;
+      return w;
+    });
+    var r = Math.random() * total;
+    for (var i = 0; i < cands.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return cands[i];
+    }
+    return cands[cands.length - 1];
+  }
+
+  function showRandomAnimal(key) {
+    var sp = SPECIES[key] || SPECIES.goose;
+    speciesDraw.current = key;
+    var nameInput = $('#species-name');
+    if (nameInput) {
+      var cur = nameInput.value.trim();
+      if (!cur || cur === speciesDraw.prevDefault) nameInput.value = sp.defaultName;
+    }
+    speciesDraw.prevDefault = sp.defaultName;
+    var preview = $('#species-preview');
+    if (preview) preview.innerHTML = friendSvg(key);
+    var banner = $('#species-banner');
+    var bannerText = '짜잔! 오늘은 ' + sp.ko + josa(sp.ko, '이', '가') + ' 왔어요!';
+    if (banner) banner.textContent = bannerText;
+    var sound = $('#species-sound');
+    if (sound) sound.textContent = '"' + sp.bubbles[0] + '" 하고 울어요';
+    try {
+      document.dispatchEvent(new CustomEvent('studio:draw', { detail: { species: key, ko: sp.ko, banner: bannerText } }));
+    } catch (e) {}
+  }
+
+  function drawNextAnimal() {
+    var key = pickRandomAnimal(speciesDraw.recent);
+    showRandomAnimal(key);
+    speciesDraw.recent.push(key);
+    if (speciesDraw.recent.length > 2) speciesDraw.recent.shift();
+    return key;
+  }
+
+  function speciesNameValue() {
+    var sp = SPECIES[speciesDraw.current] || SPECIES.goose;
+    var input = $('#species-name');
+    return ((input && input.value.trim()) || sp.defaultName).slice(0, 16);
+  }
+
   function initSpecies() {
     var modal = $('#species-modal');
     if (!modal) return;
-    var grid = $('#species-grid');
-    if (grid) {
-      grid.innerHTML = ADD_SPECIES.map(function (key) {
-        return '<button type="button" class="species-opt" data-species="' + key + '" aria-label="' + SPECIES[key].ko + ' 더 부르기">' +
-          friendSvg(key) + '<strong>' + SPECIES[key].ko + '</strong></button>';
-      }).join('');
-      $$('.species-opt', grid).forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var key = btn.dataset.species;
-          closeSpecies();
-          openVerify({ mode: 'new', species: key });
-        });
-      });
-    }
     var closeBtn = $('#species-close');
     if (closeBtn) closeBtn.addEventListener('click', closeSpecies);
     $$('[data-close-species]', modal).forEach(function (el) {
       el.addEventListener('click', closeSpecies);
     });
+    var reroll = $('#species-reroll-btn');
+    if (reroll) reroll.addEventListener('click', function () { drawNextAnimal(); });
+    var recBtn = $('#species-record-btn');
+    if (recBtn) {
+      recBtn.addEventListener('click', function () {
+        var key = speciesDraw.current || 'duck';
+        var name = speciesNameValue();
+        closeSpecies();
+        if (state.friends.length === 0) { openVerify({ mode: 'new', species: 'goose' }); return; }
+        openVerify({ mode: 'new', species: key, name: name });
+      });
+    }
+    var defBtn = $('#species-default-btn');
+    if (defBtn) {
+      defBtn.addEventListener('click', function () {
+        var key = speciesDraw.current || 'duck';
+        var name = speciesNameValue();
+        if (state.friends.length === 0) { key = 'goose'; name = SPECIES.goose.defaultName; }
+        closeSpecies();
+        admitNewFriend(key, name, null, null);
+      });
+    }
+    var nameInput = $('#species-name');
+    if (nameInput) {
+      nameInput.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        var d = $('#species-default-btn');
+        if (d) d.click();
+      });
+    }
   }
 
   function openSpecies() {
     var modal = $('#species-modal');
     if (!modal) return;
-    speciesOpener = document.activeElement;
+    // 첫 친구는 내 거위 고정 — 초원이 비어 있으면 거위 목소리 확인부터!
+    if (state.friends.length === 0) {
+      showToast('첫 친구는 내 거위예요. 거위 목소리 확인부터 시작해 주세요!');
+      var emptyBtn = $('#studio-empty-btn');
+      if (emptyBtn && emptyBtn.focus) { try { emptyBtn.focus({ preventScroll: true }); } catch (e) {} }
+      return;
+    }
+    speciesDraw.opener = document.activeElement;
+    speciesDraw.prevDefault = '';
+    var nameInput = $('#species-name');
+    if (nameInput) nameInput.value = '';
     modal.hidden = false;
     document.body.classList.add('studio-locked');
-    var first = modal.querySelector('.species-opt');
-    if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 40);
+    drawNextAnimal();
+    setTimeout(function () {
+      try { var rb = $('#species-reroll-btn'); if (rb) rb.focus(); } catch (e) {}
+    }, 40);
   }
   function closeSpecies() {
     var modal = $('#species-modal');
@@ -2363,9 +2747,11 @@
     modal.hidden = true;
     var vModal = $('#verify-modal');
     if (!vModal || vModal.hidden) document.body.classList.remove('studio-locked');
-    if (speciesOpener && speciesOpener.focus) {
-      try { speciesOpener.focus({ preventScroll: true }); } catch (e) {}
+    var op = speciesDraw.opener || speciesOpener;
+    if (op && op.focus) {
+      try { op.focus({ preventScroll: true }); } catch (e) {}
     }
+    speciesDraw.opener = null;
     speciesOpener = null;
   }
 
@@ -2383,7 +2769,7 @@
     resumeAudio();
     if (rankVoice) { stopVoice(rankVoice); rankVoice = null; }
     var zone = data.zone || 'plain';
-    var v = synthCall('goose', zone, audio.rankGain, data.tone);
+    var v = synthAnimal('goose', zone, audio.rankGain, data.tone);
     if (v) rankVoice = v;
     var cards = $$('.rank-card');
     cards.forEach(function (c, idx) {
