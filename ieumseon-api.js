@@ -762,6 +762,7 @@
     uploadCreature: uploadCreature,
     toggleLike: toggleLike,
     applyVoiceApplication: applyVoiceApplication,
+    submitApplication: applyVoiceApplication,
     getDemoCallInfo: getDemoCallInfo
   };
 
