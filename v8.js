@@ -112,6 +112,7 @@
   var phoneEl = $('#f-phone');
   var industryField = $('#industry-field');
   var voiceField = $('#voice-field');
+  var voiceHint = $('#voice-hint');
   var consentEl = $('#f-consent');
   var emailEl = $('#f-email');
   var memoEl = $('#f-memo');
@@ -352,6 +353,15 @@
       if (!fs) return;
       fs.addEventListener('change', function () { fs.classList.remove('has-error'); });
     });
+    // 원하는 목소리에서 ‘내 목소리 녹음’을 고르면 /voice/ 등록 안내 링크를 보여준다
+    if (voiceField && voiceHint) {
+      var syncVoiceHint = function () {
+        var checked = voiceField.querySelector('input[name="desired_voice"]:checked');
+        voiceHint.hidden = !(checked && checked.value === '내 목소리 녹음');
+      };
+      voiceField.addEventListener('change', syncVoiceHint);
+      syncVoiceHint();
+    }
   }
 
   if (againBtn) {
