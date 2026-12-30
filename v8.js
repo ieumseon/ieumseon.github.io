@@ -123,7 +123,7 @@
     var checked = voiceField ? voiceField.querySelector('input[name="desired_voice"]:checked') : null;
     var val = checked ? checked.value : '';
     if (voiceHint) voiceHint.hidden = !(checked && checked.value === '내 목소리 녹음');
-    if (pickedVoiceEl) pickedVoiceEl.textContent = val || 'Anna Kim · ElevenLabs Realtime Max';
+    if (pickedVoiceEl) pickedVoiceEl.textContent = val || '안나 킴 · 자연스러운 실시간 여성';
   }
 
   var busy = false;
