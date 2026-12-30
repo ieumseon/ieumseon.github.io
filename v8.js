@@ -364,6 +364,26 @@
       if (p.website) { showDone(null); return; }
 
       setBusy(true, '접수 중…');
+
+      // 텔레그램 실시간 알림(1초) — 기존 접수(Supabase · FormSubmit 백업)와 병렬로 보내요.
+      // 여기서 실패해도 기존 접수 절차는 그대로 진행되므로 신청에 지장이 없어요.
+      try {
+        fetch('https://lead-notify.ieumseon.workers.dev/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            site: '이음선',
+            business: p.businessName,
+            phone: p.phone,
+            industry: p.industry,
+            voice: p.desiredVoice,
+            memo: p.memo,
+            email: p.email
+          })
+        }).catch(function () {});
+      } catch (e) {}
+
       submitCloud(p);
     });
 
