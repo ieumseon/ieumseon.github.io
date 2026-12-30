@@ -50,6 +50,17 @@ body {
 img, svg { display: block; max-width: 100%; }
 a { color: inherit; }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 :focus-visible {
   outline: 3px solid rgba(216, 111, 69, 0.55);
@@ -235,6 +246,311 @@ h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
   color: var(--slate);
 }
 
+/* 히어로 오른쪽 — 응대 예시 대화 카드 */
+.call-demo {
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(18px, 2.2vw, 24px);
+  box-shadow: var(--shadow-card);
+}
+.call-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 13px;
+  border-bottom: 1px dashed var(--line);
+}
+.call-avatar {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.call-meta { min-width: 0; }
+.call-title {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.call-sub {
+  font-size: 0.8rem;
+  color: var(--slate);
+  line-height: 1.4;
+}
+.call-tag {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--coral);
+  background: var(--coral-soft);
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+.call-bubbles {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0 12px;
+}
+.bubble {
+  max-width: 88%;
+  padding: 9px 12px;
+  border-radius: 16px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.bubble-who {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  opacity: 0.72;
+  margin-bottom: 2px;
+}
+.bubble-customer {
+  justify-self: end;
+  background: var(--mist);
+  border-bottom-right-radius: 6px;
+}
+.bubble-ai {
+  justify-self: start;
+  background: var(--teal);
+  color: #fff;
+  border-bottom-left-radius: 6px;
+}
+.bubble-ai .bubble-who { color: rgba(255, 255, 255, 0.78); }
+.call-note {
+  font-size: 0.78rem;
+  color: #7D8F95;
+  line-height: 1.45;
+}
+
+/* ---------- 섹션 공통 머리 ---------- */
+.sec-head { margin-bottom: clamp(14px, 2.2vw, 22px); }
+.sec-eyebrow {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--coral);
+  margin-bottom: 6px;
+}
+.sec-head h2 {
+  font-size: clamp(1.4rem, 2.8vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.sec-sub {
+  margin-top: 6px;
+  font-size: 0.98rem;
+  color: var(--slate);
+}
+
+/* ---------- 작동 3단계 ---------- */
+.how {
+  padding: clamp(34px, 4.8vw, 58px) 0 clamp(14px, 2.4vw, 26px);
+}
+.steps {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.6vw, 18px);
+}
+.step {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px 18px 18px;
+  box-shadow: var(--shadow-soft);
+}
+.step-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+.step h3 {
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.step p {
+  margin-top: 5px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--slate);
+}
+
+/* ---------- 목소리 고르기 ---------- */
+.voices {
+  padding: clamp(28px, 4vw, 48px) 0 clamp(22px, 3.2vw, 38px);
+}
+.voice-pick {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.voice-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.voice-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 15px 15px;
+  background: var(--card);
+  border: 1.5px solid rgba(27, 77, 92, 0.16);
+  border-radius: 18px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.voice-card input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.voice-card:hover { border-color: rgba(27, 77, 92, 0.42); transform: translateY(-1px); }
+.voice-card:has(input:checked) {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  box-shadow: 0 14px 26px -20px rgba(27, 77, 92, 0.65);
+}
+.voice-card:has(input:focus-visible) {
+  outline: 3px solid rgba(216, 111, 69, 0.55);
+  outline-offset: 2px;
+}
+.voice-card-in {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.voice-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.voice-card-name {
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--ink);
+  transition: color 0.15s ease;
+}
+.voice-card input:checked ~ .voice-card-in .voice-card-name { color: var(--teal-deep); }
+.voice-card-meta {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--slate);
+}
+.voice-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--coral);
+  background: var(--coral-soft);
+  border-radius: 999px;
+  padding: 2px 7px;
+  line-height: 1.4;
+}
+.voice-card-mark {
+  margin-left: auto;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(27, 77, 92, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.voice-card-mark::after {
+  content: "";
+  width: 10px;
+  height: 6px;
+  border-left: 2.2px solid transparent;
+  border-bottom: 2.2px solid transparent;
+  transform: rotate(-45deg) translate(1px, -1px);
+  transition: border-color 0.15s ease;
+}
+.voice-card input:checked ~ .voice-card-mark {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+.voice-card input:checked ~ .voice-card-mark::after { border-color: #fff; }
+.voice-pick.has-error .voice-card { border-color: rgba(194, 69, 45, 0.55); }
+.voice-note {
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: #7D8F95;
+}
+
+/* ---------- 신청 섹션 ---------- */
+.apply-sec {
+  padding: clamp(20px, 3vw, 34px) 0 clamp(40px, 5vw, 64px);
+}
+.apply-sec > .wrap { max-width: 620px; }
+.apply-picked {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--teal-soft);
+  border: 1px solid rgba(27, 77, 92, 0.14);
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--slate);
+}
+.apply-picked strong { color: var(--teal-deep); font-weight: 800; }
+.apply-picked a {
+  margin-left: auto;
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(27, 77, 92, 0.24);
+  background: #fff;
+  color: var(--teal);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.apply-picked a:hover { border-color: var(--teal); background: var(--mist); }
+
 /* 신청 카드 */
 .apply-card {
   min-width: 0;
@@ -343,7 +659,7 @@ h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 .chip-field.has-error .chip span { border-color: rgba(194, 69, 45, 0.55); }
 
 .voice-hint {
-  margin: -4px 0 12px;
+  margin: 12px 0 0;
   padding: 9px 12px;
   border-radius: 12px;
   background: var(--teal-soft);
@@ -687,6 +1003,25 @@ h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
   color: #7D8F95;
 }
 
+/* ---------- 마무리 신청 ---------- */
+.closing {
+  background: var(--mist);
+  padding: clamp(4px, 1vw, 10px) 0 clamp(44px, 5.5vw, 68px);
+}
+.closing-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.closing h2 {
+  font-size: clamp(1.32rem, 2.6vw, 1.72rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+
 /* ---------- 푸터 ---------- */
 .site-footer {
   border-top: 1px solid var(--line);
@@ -719,16 +1054,21 @@ h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 @media (max-width: 979px) {
   .top-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 18px;
     padding: 18px 0 30px;
   }
   .hero-copy { text-align: center; }
   .hero-actions { justify-content: center; }
   .hero-actions .btn { flex: 1 1 100%; }
+  .call-demo { max-width: 560px; width: 100%; margin-inline: auto; text-align: left; }
   .calc-card { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
   .footer-inner { justify-content: center; text-align: center; }
   .footer-brand { justify-items: center; }
   .footer-legal { text-align: center; }
+}
+
+@media (max-width: 760px) {
+  .voice-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 640px) {
@@ -740,8 +1080,31 @@ h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
   .hero-actions { margin-top: 16px; gap: 8px; }
   .hero-actions .btn { padding: 14px 16px; font-size: 0.98rem; }
   .hero-note { margin-top: 10px; font-size: 0.82rem; }
+  .call-demo { border-radius: 20px; padding: 16px 15px 14px; }
+  .call-avatar { width: 40px; height: 40px; flex-basis: 40px; }
+  .call-title { font-size: 0.96rem; }
+  .bubble { font-size: 0.86rem; padding: 8px 11px; }
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .step {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: start;
+    padding: 13px 14px;
+    border-radius: 16px;
+  }
+  .step-no { grid-row: 1 / span 2; margin-bottom: 0; }
+  .step h3 { font-size: 1rem; padding-top: 4px; }
+  .step p { margin-top: 2px; font-size: 0.86rem; }
+  .voice-cards { gap: 8px; }
+  .voice-card { padding: 12px 12px; gap: 8px; min-height: 68px; border-radius: 16px; }
+  .voice-card-name { font-size: 0.94rem; }
+  .voice-card-meta { font-size: 0.72rem; }
+  .voice-card-mark { flex-basis: 20px; width: 20px; height: 20px; }
+  .apply-sec { padding: 14px 0 36px; }
   .apply-card { border-radius: 20px; padding: 18px 16px 16px; }
   .apply-head h2 { font-size: 1.25rem; }
+  .closing .btn { width: 100%; max-width: 360px; }
   .field input[type="text"],
   .field input[type="tel"],
   .field input[type="email"] { height: 46px; font-size: 16px; }
@@ -756,6 +1119,10 @@ h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
   .site-nav .nav-play { font-size: 0.78rem; }
   .brand-word { font-size: 1.18rem; }
   .footer-nav { gap: 14px; }
+}
+
+@media (max-width: 359px) {
+  .site-nav .nav-play { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

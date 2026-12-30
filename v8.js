@@ -1,4 +1,4 @@
-/* 이음선 (ieumseon) — v8 서비스 홈: 원클릭 AI 통화 등록 신청 + 요금 비교 */
+/* 이음선 (ieumseon) — 서비스 홈: AI 통화 등록 신청 · 목소리 고르기 · 요금 비교 */
 (function () {
   'use strict';
 
@@ -116,6 +116,15 @@
   var consentEl = $('#f-consent');
   var emailEl = $('#f-email');
   var memoEl = $('#f-memo');
+  var pickedVoiceEl = $('#picked-voice');
+
+  /* 목소리 카드(신청서 앞)와 신청서의 '선택한 목소리' 표시·내 목소리 안내를 맞춘다 */
+  function syncVoiceUI() {
+    var checked = voiceField ? voiceField.querySelector('input[name="desired_voice"]:checked') : null;
+    var val = checked ? checked.value : '';
+    if (voiceHint) voiceHint.hidden = !(checked && checked.value === '내 목소리 녹음');
+    if (pickedVoiceEl) pickedVoiceEl.textContent = val || '차분한 여성 · Google Chirp 3 HD';
+  }
 
   var busy = false;
   var fallbackActive = false;
@@ -144,7 +153,7 @@
     busy = on;
     if (!submitBtn) return;
     submitBtn.disabled = on;
-    submitBtn.textContent = label || (on ? '접수 중…' : '원클릭 신청하기');
+    submitBtn.textContent = label || (on ? '접수 중…' : '신청서 보내기');
   }
 
   function clearFieldMarks() {
@@ -165,7 +174,7 @@
   }
 
   function selectedValue(name) {
-    var el = form ? form.querySelector('input[name="' + name + '"]:checked') : null;
+    var el = document.querySelector('input[name="' + name + '"]:checked');
     return el ? el.value : '';
   }
 
@@ -235,7 +244,7 @@
     fallbackActive = false;
     if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
     if (form) form.removeAttribute('target');
-    setBusy(false, '원클릭 신청하기');
+    setBusy(false, '신청서 보내기');
     setError('');
     if (!form || !done) return;
     form.hidden = true;
@@ -257,7 +266,7 @@
     fallbackActive = false;
     if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
     if (form) form.removeAttribute('target');
-    setBusy(false, '원클릭 신청하기');
+    setBusy(false, '신청서 보내기');
     setError(message);
   }
 
@@ -369,14 +378,10 @@
       if (!fs) return;
       fs.addEventListener('change', function () { fs.classList.remove('has-error'); });
     });
-    // 원하는 목소리에서 ‘내 목소리 녹음’을 고르면 /voice/ 등록 안내 링크를 보여준다
-    if (voiceField && voiceHint) {
-      var syncVoiceHint = function () {
-        var checked = voiceField.querySelector('input[name="desired_voice"]:checked');
-        voiceHint.hidden = !(checked && checked.value === '내 목소리 녹음');
-      };
-      voiceField.addEventListener('change', syncVoiceHint);
-      syncVoiceHint();
+    // 목소리 카드는 신청서(form="apply-form")의 '원하는 목소리' 라디오와 같은 값이다.
+    if (voiceField) {
+      voiceField.addEventListener('change', syncVoiceUI);
+      syncVoiceUI();
     }
   }
 
@@ -386,9 +391,10 @@
       done.hidden = true;
       form.hidden = false;
       setError('');
-      setBusy(false, '원클릭 신청하기');
+      setBusy(false, '신청서 보내기');
       form.reset();
       clearFieldMarks();
+      syncVoiceUI();
       try { form.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { form.scrollIntoView(); }
       if (businessEl) {
         try { businessEl.focus({ preventScroll: true }); } catch (e) { businessEl.focus(); }
@@ -396,20 +402,16 @@
     });
   }
 
-  /* 히어로 CTA: 신청 폼으로 즉시 스크롤 + 첫 칸 포커스 */
+  /* 히어로 CTA: #apply 앵커로 부드럽게 이동(스크롤은 브라우저가 처리). PC에서는 첫 칸에 바로 입력할 수 있게 포커스 */
   var heroBtn = $('#hero-apply-btn');
   if (heroBtn) {
     heroBtn.addEventListener('click', function () {
       setTimeout(function () {
-        if (form && !form.hidden) {
-          try { form.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
-          if (businessEl) {
-            try { businessEl.focus({ preventScroll: true }); } catch (e) { businessEl.focus(); }
-          }
-        } else if (done) {
-          try { done.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        var isWide = !!(window.matchMedia && window.matchMedia('(min-width: 980px)').matches);
+        if (isWide && form && !form.hidden && businessEl) {
+          try { businessEl.focus({ preventScroll: true }); } catch (e) {}
         }
-      }, 60);
+      }, 450);
     });
   }
 
