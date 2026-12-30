@@ -22,6 +22,9 @@
   var VERSION = '1.0.0';
   var AUTH_STORAGE_KEY = 'ieumseon.auth.v1';
   var LOCAL_LIKES_KEY = 'ieumseon.likes.local.v1';
+  var TRIAL_STORAGE_KEY = 'ieumseon.trial.v1';
+  var TRIAL_DAYS_DEFAULT = 5;
+  var DAY_MS = 24 * 60 * 60 * 1000;
   var DEFAULT_DEMO_NUMBER = '070-5278-0328';
 
   var loadedAt = Date.now();
@@ -142,6 +145,76 @@
       if (val === null) global.localStorage.removeItem(key);
       else global.localStorage.setItem(key, val);
     } catch (e) { /* 저장 공간이 막혀 있으면 조용히 무시 */ }
+  }
+
+  /* -----------------------------------------------------------------
+   * 2-1. 신청 건 이용 기간 (내부 계산용 · 화면 문구 없음)
+   *   · 신청 접수 시각(trial_started_at) 기준 5일
+   *   · active_until = trial_started_at + trial_days
+   * ----------------------------------------------------------------- */
+  function addDaysIso(iso, days) {
+    var t = Date.parse(iso);
+    if (!isFinite(t)) t = Date.now();
+    return new Date(t + days * DAY_MS).toISOString();
+  }
+
+  function normalizeTrial(src) {
+    src = src || {};
+    var days = Number(src.trialDays || src.trial_days);
+    if (!isFinite(days) || days < 1) days = TRIAL_DAYS_DEFAULT;
+    var startedAt = src.trialStartedAt || src.trial_started_at || src.startedAt || '';
+    if (!startedAt || !isFinite(Date.parse(startedAt))) startedAt = new Date().toISOString();
+    var activeUntil = src.activeUntil || src.active_until || src.expiresAt || src.expires_at || '';
+    if (!activeUntil || !isFinite(Date.parse(activeUntil))) activeUntil = addDaysIso(startedAt, days);
+    return { trialDays: days, trialStartedAt: startedAt, activeUntil: activeUntil };
+  }
+
+  /** 신청 접수 직후 이 브라우저에 이용 기간을 기억한다 (내부 값 · 화면에 쓰지 않아도 됨) */
+  function rememberTrial(info) {
+    info = info || {};
+    var t = normalizeTrial(info);
+    var rec = {
+      applicationId: info.applicationId || info.id || null,
+      trialDays: t.trialDays,
+      trialStartedAt: t.trialStartedAt,
+      activeUntil: t.activeUntil,
+      source: info.source || 'cloud',
+      savedAt: new Date().toISOString()
+    };
+    storageSet(TRIAL_STORAGE_KEY, JSON.stringify(rec));
+    return rec;
+  }
+
+  /** 이 브라우저에 기억된 이용 기간의 현재 상태 (없으면 null) */
+  function getTrialStatus(now) {
+    var raw = storageGet(TRIAL_STORAGE_KEY);
+    if (!raw) return null;
+    var rec;
+    try { rec = JSON.parse(raw); } catch (e) { return null; }
+    if (!rec || typeof rec !== 'object' || !rec.activeUntil) return null;
+    var t = normalizeTrial(rec);
+    var nowMs = now === undefined ? Date.now() : Number(now);
+    var leftMs = Date.parse(t.activeUntil) - nowMs;
+    return {
+      applicationId: rec.applicationId || null,
+      trialDays: t.trialDays,
+      trialStartedAt: t.trialStartedAt,
+      activeUntil: t.activeUntil,
+      active: leftMs > 0,
+      daysLeft: Math.max(0, Math.ceil(leftMs / DAY_MS)),
+      source: rec.source || null
+    };
+  }
+
+  function clearTrial() {
+    storageSet(TRIAL_STORAGE_KEY, null);
+  }
+
+  /** 신청 행(created_at)에서 이용 만료 시각을 계산하는 도우미 */
+  function computeActiveUntil(startedAt, trialDays) {
+    var days = Number(trialDays);
+    if (!isFinite(days) || days < 1) days = TRIAL_DAYS_DEFAULT;
+    return addDaysIso(startedAt || new Date().toISOString(), days);
   }
 
   function loadSessionFromStorage() {
@@ -679,6 +752,7 @@
       audio_summary: String(payload.audioSummary || payload.audio_summary || ''),
       consented_10pct: (payload.consented10pct === true || payload.consented_10pct === true),
       consent_version: String(payload.consentVersion || payload.consent_version || 'v1'),
+      trial_days: TRIAL_DAYS_DEFAULT,
       website: String(payload.website || ''), // 허니팟 — 사람은 항상 빈 값
       elapsed_ms: typeof payload.elapsedMs === 'number' ? payload.elapsedMs : Math.max(0, Date.now() - loadedAt)
     };
@@ -690,12 +764,34 @@
         json: body
       }).then(function (r) {
         var d = r.data || {};
+        var ok = Boolean(r.ok && d.ok);
+        var t = normalizeTrial({
+          trialDays: d.trial_days,
+          trialStartedAt: d.trial_started_at,
+          activeUntil: d.active_until || d.expires_at
+        });
+        var rec = null;
+        if (ok) {
+          rec = rememberTrial({
+            applicationId: d.id || null,
+            trialDays: t.trialDays,
+            trialStartedAt: t.trialStartedAt,
+            activeUntil: t.activeUntil,
+            source: 'cloud'
+          });
+        }
         return {
-          ok: Boolean(r.ok && d.ok),
+          ok: ok,
           mode: 'cloud',
           status: r.status,
           id: d.id || null,
           applicationStatus: d.status || null,
+          trialDays: t.trialDays,
+          trialStartedAt: t.trialStartedAt,
+          activeUntil: t.activeUntil,
+          expiresAt: t.activeUntil,
+          trialReceipt: rec,
+          trial: ok ? getTrialStatus() : null,
           error: d.error || (r.ok ? null : 'application_failed')
         };
       });
@@ -763,6 +859,11 @@
     toggleLike: toggleLike,
     applyVoiceApplication: applyVoiceApplication,
     submitApplication: applyVoiceApplication,
+    trialDays: TRIAL_DAYS_DEFAULT,
+    rememberTrial: rememberTrial,
+    getTrialStatus: getTrialStatus,
+    clearTrial: clearTrial,
+    computeActiveUntil: computeActiveUntil,
     getDemoCallInfo: getDemoCallInfo
   };
 

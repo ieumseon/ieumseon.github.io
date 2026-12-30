@@ -120,6 +120,19 @@
   var busy = false;
   var fallbackActive = false;
   var fallbackTimer = null;
+  var fallbackStartedAt = null;
+
+  /* 신청 건 이용 기간(기본 5일) — 내부 기록용 · 화면에는 문구를 쓰지 않는다 */
+  function rememberFallbackTrial() {
+    var api = window.IeumseonAPI;
+    if (!api || typeof api.rememberTrial !== 'function') return null;
+    return api.rememberTrial({
+      applicationId: null,
+      trialDays: 5,
+      trialStartedAt: fallbackStartedAt || new Date().toISOString(),
+      source: 'formsubmit'
+    });
+  }
 
   function setError(message) {
     if (!errEl) return;
@@ -252,6 +265,7 @@
   function submitViaFormSubmit() {
     if (!form) return;
     fallbackActive = true;
+    if (!fallbackStartedAt) fallbackStartedAt = new Date().toISOString();
     setBusy(true, '접수 중…');
     form.setAttribute('action', FORMSUBMIT_URL);
     form.setAttribute('target', 'ieum-sink');
@@ -280,6 +294,7 @@
       } catch (e) { href = ''; }
       if (!href || href.indexOf('about:blank') === 0) return;
       if (href.indexOf(location.origin) === 0 && /[?&]sent=1(&|$)/.test(search)) {
+        rememberFallbackTrial();
         showDone(null);
         try { history.replaceState(null, '', location.pathname + '#apply'); } catch (e) {}
       } else {
@@ -308,6 +323,7 @@
       audioSummary: memoSummary(p),
       consented10pct: p.consented10pct,
       consentVersion: 'v1',
+      trialDays: 5,
       website: p.website,
       elapsedMs: p.elapsedMs
     };
