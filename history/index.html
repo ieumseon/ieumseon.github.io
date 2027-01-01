@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>통합 상담 타임라인 | 이음선</title>
+  <meta name="description" content="이음선 사장님 전용 통합 상담 타임라인 — 전화·폼·문자 상담을 한 화면에서." />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#1B4D5C" />
+  <meta name="color-scheme" content="light" />
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="history.css" />
+<!-- analytics: GA4 + Microsoft Clarity -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-R2QG9G1YP1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-R2QG9G1YP1');
+</script>
+<script type="text/javascript">
+  (function(c,l,a,r,i,t,y){
+    c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+    t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+    y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+  })(window, document, "clarity", "script", "1020gyavgfc");
+</script>
+</head>
+<body>
+
+  <!-- 로그인 화면 -->
+  <main id="login-view" class="view">
+    <section class="login-card" aria-labelledby="login-title">
+      <p class="eyebrow">사장님 전용</p>
+      <h1 id="login-title">통합 상담 타임라인</h1>
+      <p class="lead">전화·폼·문자로 들어온 상담을 한 화면에서 시간순으로 봅니다. 상담 내용은 로그인한 이 화면에서만 보여요.</p>
+      <form id="login-form" autocomplete="off" novalidate>
+        <label class="field-label" for="admin-token">관리자 토큰</label>
+        <div class="token-row">
+          <input id="admin-token" name="admin-token" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="관리자 토큰을 붙여넣어 주세요" required />
+          <button type="button" id="toggle-token" class="icon-btn" aria-label="토큰 보기" aria-pressed="false">보기</button>
+        </div>
+        <label class="keep" for="remember-token"><input type="checkbox" id="remember-token" /> 이 기기에 로그인 유지</label>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button type="submit" id="login-btn" class="primary-btn">로그인</button>
+      </form>
+      <p class="hint">토큰은 이 브라우저에만 저장되고, 고객 정보는 서버에서 인증한 뒤에만 불러와요.</p>
+    </section>
+  </main>
+
+  <!-- 앱 화면 -->
+  <div id="app-view" class="view" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <img src="../assets/favicon.svg" alt="" />
+        <strong>이음선</strong>
+        <span>통합 상담 타임라인</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="open-settings" class="ghost-btn">채널 설정</button>
+        <button type="button" id="logout" class="ghost-btn">로그아웃</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <p class="eyebrow">사장님 전용</p>
+        <h1>통합 상담 타임라인</h1>
+        <p class="lead">전화·폼·문자 상담을 날짜별로 모아 보여드려요. 항목을 누르면 전사·폼 내용·메모가 펼쳐져요.</p>
+        <div class="stats" id="stats" aria-label="상담 요약"></div>
+      </section>
+
+      <section class="controls" aria-label="필터와 검색">
+        <div class="chips" id="filter-chips" role="group" aria-label="상담 종류 필터"></div>
+        <div class="search-row">
+          <input id="search" type="search" inputmode="search" placeholder="번호 · 이름 · 내용 검색" aria-label="번호, 이름, 내용 검색" />
+        </div>
+      </section>
+
+      <p id="status-line" class="status-line" role="status"></p>
+      <section id="timeline" class="timeline" aria-live="polite"></section>
+      <div id="empty" class="empty" hidden></div>
+    </main>
+  </div>
+
+  <!-- 채널 선택 설정 드로어 -->
+  <div id="settings-backdrop" class="backdrop" hidden></div>
+  <aside id="settings-drawer" class="drawer" hidden aria-label="채널 선택 설정">
+    <header class="drawer-head">
+      <h2>채널 선택 설정</h2>
+      <button type="button" id="close-settings" class="icon-btn" aria-label="설정 닫기">닫기</button>
+    </header>
+    <div class="drawer-body">
+      <p class="drawer-lead">쓰는 채널만 켜 두세요. 끈 채널은 타임라인과 필터에서 숨겨지고, 켜면 어디에 붙일지 전용 웹훅 주소를 알려드려요.</p>
+      <ul class="toggle-list">
+        <li class="toggle-item">
+          <div class="t-label">
+            <span class="t-ico" aria-hidden="true">📞</span>
+            <div><strong>전화 기록</strong><small>070 AI 상담원 통화 기록을 타임라인에 표시</small></div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="tg-call" data-setting="enable_call" aria-label="전화 기록" />
+            <span class="slider" aria-hidden="true"></span>
+          </label>
+        </li>
+        <li class="toggle-item">
+          <div class="t-label">
+            <span class="t-ico" aria-hidden="true">🧠</span>
+            <div><strong>재통화 기억</strong><small>같은 번호로 다시 전화하면 이전 상담을 이어 안내</small></div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="tg-memory" data-setting="enable_caller_memory" aria-label="재통화 기억" />
+            <span class="slider" aria-hidden="true"></span>
+          </label>
+        </li>
+        <li class="toggle-item">
+          <div class="t-label">
+            <span class="t-ico" aria-hidden="true">📝</span>
+            <div><strong>폼 접수 연동 <small style="display:inline;color:var(--coral)">선택</small></strong><small>홈페이지 폼 접수를 타임라인에 자동으로 쌓기</small></div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="tg-form" data-setting="enable_form" aria-label="폼 접수 연동" />
+            <span class="slider" aria-hidden="true"></span>
+          </label>
+        </li>
+        <li class="toggle-item">
+          <div class="t-label">
+            <span class="t-ico" aria-hidden="true">💬</span>
+            <div><strong>문자 연동 <small style="display:inline;color:var(--coral)">선택</small></strong><small>문자 상담을 타임라인에 자동으로 쌓기</small></div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="tg-sms" data-setting="enable_sms" aria-label="문자 연동" />
+            <span class="slider" aria-hidden="true"></span>
+          </label>
+        </li>
+      </ul>
+      <div id="webhook-box" class="webhook-box"></div>
+      <p class="webhook-off-note">바꾸는 즉시 저장되고, 다음에 열 때도 그대로예요.</p>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="history.js" defer></script>
+</body>
+</html>
